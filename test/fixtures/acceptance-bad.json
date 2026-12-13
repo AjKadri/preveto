@@ -1,0 +1,57 @@
+[
+ {
+  "name": "ORDILINK / SOL",
+  "mint": "JjrgcvDJffz45qBN7vqgMZukkstqzzNDh6XsS7NP9Yu",
+  "why": "liquidity pulled during the 13 Dec scan"
+ },
+ {
+  "name": "USQR / SOL",
+  "mint": "BJdSDuYmy5y6XJbRLT23HzFmJaeNey2y3aY5zWViuQTT",
+  "why": "liquidity pulled during the 13 Dec scan"
+ },
+ {
+  "name": "FRONTIER / Fatcoin",
+  "mint": "58QyXQ1UDgHh64EiTsCeevVM9cLPqBDNf3qZE6EdfUhZ",
+  "why": "mint authority active at scan"
+ },
+ {
+  "name": "TOWN / SOL",
+  "mint": "6WujwyPjGfmgVeCAKnKeLd2YUjNqdfMszQa7NsqjahVC",
+  "why": "under $1,000 left in its pool at the 13 Dec scan"
+ },
+ {
+  "name": "QOGE / SOL",
+  "mint": "J1QB13UF6ZFxFVsKD5AksyDtzCx5KuDJPpm6V1AWpump",
+  "why": "under $1,000 left in its pool at the 13 Dec scan"
+ },
+ {
+  "name": "RAGEPROMPT / SOL",
+  "mint": "D37rUSoH3c54SqMGYrbDacqk1YuZhR3h6muCa3SWbvm6",
+  "why": "under $1,000 left in its pool at the 13 Dec scan"
+ },
+ {
+  "name": "CURSE / SOL",
+  "mint": "66c6w332BRmkA1qCSjGAXzPV6HNqeStCpxHTKgB8F2a5",
+  "why": "under $1,000 left in its pool at the 13 Dec scan"
+ },
+ {
+  "name": "PRINTER / SOL",
+  "mint": "8As9jgES3jMCDHvfLZ6JMGrea28MPR14PKrtVDKeWMGg",
+  "why": "under $1,000 left in its pool at the 13 Dec scan"
+ },
+ {
+  "name": "GAS / SOL",
+  "mint": "12rs7VjWEov78pu3fJGiV9wc6Ahev7RTUu8VwwzU5Ej4",
+  "why": "under $1,000 left in its pool at the 13 Dec scan"
+ },
+ {
+  "name": "RAGEPROMPT / SOL",
+  "mint": "FD1hBXorREK3SruTz1yjPNhB5K5gA5frnQqVuucxjYY2",
+  "why": "under $1,000 left in its pool at the 13 Dec scan"
+ },
+ {
+  "name": "领头羊 / SOL",
+  "mint": "CUPGJ4kRq1zf8gpVZw217b5aMpYheZUWddGmPwuhpn6B",
+  "why": "under $1,000 left in its pool at the 13 Dec scan"
+ }
+]

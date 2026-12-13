@@ -1,0 +1,33 @@
+// SYNTHETIC evidence for unit tests. Not real tokens or real market data.
+import { SOL } from '../src/config.ts';
+import type { Evidence, Fetched } from '../src/types.ts';
+
+export const NOW = Date.parse('2026-12-13T12:00:00Z');
+export const MINT = 'TestMint111111111111111111111111111111111';
+export const ok = (data: any): Fetched => ({ ok: true, status: 200, data, source: 'synthetic', fetched_at: new Date(NOW).toISOString() });
+export const fail = (status = 500, error = 'boom'): Fetched => ({ ok: false, status, data: { error, errorCode: error }, source: 'synthetic', fetched_at: new Date(NOW).toISOString() });
+export const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
+export const DAY = 86_400_000;
+
+export const pool = (address: string, reserve: number, ageDays: number, other = SOL) => ({
+  attributes: { address, reserve_in_usd: String(reserve), pool_created_at: iso(ageDays * DAY) },
+  relationships: { base_token: { data: { id: `solana_${MINT}` } }, quote_token: { data: { id: `solana_${other}` } }, dex: { data: { id: 'pumpswap' } } },
+});
+
+/** A clean, young-but-not-new token: $50k pool, 10 days old, market price $1, 6 decimals. */
+export function evidence(patch: Partial<Evidence> = {}): Evidence {
+  return {
+    mint: MINT, amountUsd: 100,
+    info: ok({ coingecko_coin_id: 'synthetic', decimals: 6, mint_authority: 'no', freeze_authority: 'no', is_honeypot: 'unknown' }),
+    pools: ok([pool('P1', 50_000, 10)]),
+    holders: ok({ holders: [{ address: 'A', percentage: '12', label: null }] }),
+    coinPrice: ok({ synthetic: { usd: 1, last_updated_at: NOW / 1000 - 30 } }),
+    trades: { P1: ok([{ attributes: { block_timestamp: iso(20_000), is_anomalous: false, to_token_address: MINT, price_to_in_usd: '1' } }]) },
+    liquidity: { P1: ok([]) },
+    quoteSmall: ok({ inAmount: '1000000', outAmount: '1000000' }),
+    quote: ok({ inAmount: '100000000', outAmount: '99500000' }),
+    sellQuote: ok({ outAmount: '990000' }),
+    ...patch,
+  };
+}
+export const established = (patch: Partial<Evidence> = {}) => evidence({ pools: ok([pool('P1', 500_000, 400)]), ...patch });

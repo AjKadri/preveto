@@ -1,0 +1,45 @@
+/** One upstream response, kept with where and when it came from. */
+export interface Fetched { ok: boolean; status: number; data: any; source: string; fetched_at: string }
+
+export interface Evidence {
+  mint: string;
+  amountUsd: number;
+  agentOutAmount?: string;
+  info: Fetched;
+  pools: Fetched;            // data: CoinGecko pool objects
+  holders: Fetched;
+  coinPrice?: Fetched;       // only for tokens CoinGecko lists
+  trades: Record<string, Fetched>;
+  liquidity: Record<string, Fetched>;
+  quoteSmall: Fetched;
+  quote: Fetched;
+  sellQuote?: Fetched;
+}
+
+export type Status = 'pass' | 'decline' | 'review' | 'info' | 'not_available';
+
+export interface Check {
+  id: string;
+  status: Status;
+  message: string;
+  value: number | string | boolean | null;
+  threshold: number | string | null;
+  source: string | null;
+  fetched_at: string | null;
+}
+
+export interface Verdict {
+  service: string;
+  version: 1;
+  verdict: 'APPROVE' | 'DECLINE' | 'REVIEW';
+  requestHash: string;
+  mint: string;
+  amountUsd: number;
+  checkedAt: string;
+  established: { is: boolean; depthUsd: number | null; ageDays: number | null; dex: string | null; pool: string | null };
+  reasons: string[];
+  checks: Check[];
+  attribution: { text: string; url: string };
+}
+
+export interface SignedVerdict extends Verdict { signature: { alg: 'ed25519'; publicKey: string; value: string } }

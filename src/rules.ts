@@ -1,0 +1,165 @@
+// Deterministic verdict rules. Pure: same evidence and time give the same answer.
+import { T } from './config.ts';
+import { allPools, trustedPools } from './pools.ts';
+import type { Check, Evidence, Fetched, Status, Verdict } from './types.ts';
+
+const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+const round = (n: number, d = 2) => Number(n.toFixed(d));
+const UNTRACKED = /not tracked/i;
+
+/** Median price of the latest non-anomalous trades, with the newest trade's time. */
+function tradePrice(f: Fetched, mint: string): { price: number; at: number } | null {
+  if (!f.ok) return null;
+  const rows = (f.data ?? []).map((t: any) => t.attributes).filter((t: any) => !t.is_anomalous)
+    .map((t: any) => ({ at: Date.parse(t.block_timestamp), price: num(t.to_token_address === mint ? t.price_to_in_usd : t.from_token_address === mint ? t.price_from_in_usd : null) }))
+    .filter((t: any) => t.price !== null && t.price > 0)
+    .sort((a: any, b: any) => b.at - a.at).slice(0, 10);
+  if (!rows.length) return null;
+  const prices = rows.map((r: any) => r.price).sort((a: number, b: number) => a - b);
+  return { price: prices[Math.floor(prices.length / 2)], at: rows[0].at };
+}
+
+export function marketPrice(e: Evidence): { price: number; at: number; basis: string; from: Fetched } | null {
+  const coin = e.info.data?.coingecko_coin_id;
+  const listed = coin ? e.coinPrice?.data?.[coin] : null;
+  if (e.coinPrice?.ok && listed?.usd > 0 && listed.last_updated_at)
+    return { price: listed.usd, at: listed.last_updated_at * 1000, basis: 'CoinGecko coin price', from: e.coinPrice };
+  let best: ReturnType<typeof marketPrice> = null;
+  for (const f of Object.values(e.trades)) {
+    const p = tradePrice(f, e.mint);
+    if (p && (!best || p.at > best.at)) best = { ...p, basis: 'recent trades in a pool', from: f };
+  }
+  return best;
+}
+
+export function evaluate(e: Evidence, now: number): Omit<Verdict, 'service' | 'version' | 'requestHash' | 'attribution'> {
+  const checks: Check[] = [];
+  const add = (id: string, status: Status, message: string, value: Check['value'], threshold: Check['threshold'], f?: Fetched) =>
+    checks.push({ id, status, message, value, threshold, source: f?.source ?? null, fetched_at: f?.fetched_at ?? null });
+
+  const info = e.info.ok ? e.info.data : null;
+  const pools = e.pools.ok ? trustedPools(e.pools.data, e.mint) : [];
+  const every = e.pools.ok ? allPools(e.pools.data, e.mint) : [];
+  const deep = pools[0];
+  const ageDays = deep?.created ? (now - deep.created) / 86_400_000 : null;
+  const established = !!deep && deep.reserve >= T.establishedDepthUsd && ageDays !== null && ageDays > T.establishedAgeDays;
+  const cover = established ? `covered by ${usd(deep.reserve)} depth and at least ${Math.floor(ageDays!)} days of trading` : '';
+
+  // Token data and authorities
+  if (info) add('token_data', 'pass', 'CoinGecko token data available', true, null, e.info);
+  else add('token_data', 'review', 'token data unavailable from CoinGecko', null, null, e.info);
+  for (const [field, label] of [['mint_authority', 'Mint'], ['freeze_authority', 'Freeze']]) {
+    const v = info?.[field];
+    if (v === null || v === undefined) add(field, 'review', `${label} authority unknown`, null, 'no', e.info);
+    else if (v === 'no') add(field, 'pass', `${label} authority disabled`, v, 'no', e.info);
+    else add(field, 'decline', `${label} authority is active`, v, 'no', e.info);
+  }
+
+  // Pool depth
+  if (!deep) {
+    add('depth_floor', 'review', 'no pool paired with SOL, USDC, USDT or JitoSOL found, depth unknown', null, T.minDepthUsd, e.pools);
+    add('trade_vs_depth', 'review', 'pool depth unknown', null, T.maxPoolSharePct, e.pools);
+  } else {
+    add('depth_floor', deep.reserve < T.minDepthUsd ? 'decline' : 'pass', `deepest trusted pool holds ${usd(deep.reserve)} (${deep.dex})`, round(deep.reserve), T.minDepthUsd, e.pools);
+    const share = deep.reserve > 0 ? (e.amountUsd / deep.reserve) * 100 : 100;
+    add('trade_vs_depth', share > T.maxPoolSharePct ? 'decline' : 'pass', `trade is ${round(share)}% of the deepest pool`, round(share), T.maxPoolSharePct, e.pools);
+  }
+
+  // Liquidity pulls
+  const events = Object.entries(e.liquidity);
+  const tracked = events.filter(([, f]) => f.ok);
+  let removed = 0, added = 0;
+  for (const [, f] of tracked) for (const x of f.data ?? []) {
+    if (Date.parse(x.attributes.block_timestamp) < now - T.pullWindowMin * 60_000) continue;
+    if (x.attributes.kind === 'remove') removed += Number(x.attributes.volume_in_usd); else added += Number(x.attributes.volume_in_usd);
+  }
+  const held = tracked.reduce((s, [a]) => s + (every.find(p => p.address === a)?.reserve ?? 0), 0);
+  const net = removed - added;
+  const pulled = net > 0 ? (net / (held + net)) * 100 : 0;
+  const main = deep ? e.liquidity[deep.address] : undefined;
+  if (pulled > T.maxPullPct) add('liquidity_pull', 'decline', `${usd(net)} of liquidity removed in the last ${T.pullWindowMin} minutes`, round(pulled, 1), T.maxPullPct, tracked[0][1]);
+  else if (main?.ok) add('liquidity_pull', 'pass', `no large removal in the last ${T.pullWindowMin} minutes`, round(pulled, 1), T.maxPullPct, main);
+  else if (main && UNTRACKED.test(String(main.data?.error ?? ''))) {
+    if (established) add('liquidity_pull', 'not_available', `liquidity events not available on ${deep.dex}; ${cover}`, null, T.maxPullPct, main);
+    else add('liquidity_pull', 'review', `liquidity events not available on ${deep.dex}, and the token is not established`, null, T.maxPullPct, main);
+  } else add('liquidity_pull', 'review', 'liquidity events could not be read', null, T.maxPullPct, main);
+
+  // Quotes: impact from two sizes, then the price against the market
+  const small = num(e.quoteSmall.data?.outAmount), full = num(e.quote.data?.outAmount);
+  if (e.quote.ok && e.quoteSmall.ok && small && full) {
+    const smallUsd = Number(e.quoteSmall.data.inAmount) / 1e6;
+    const impact = Math.max(0, (small / smallUsd / (full / e.amountUsd) - 1) * 100);
+    add('price_impact', impact > T.maxImpactPct ? 'decline' : 'pass', `${usd(e.amountUsd)} costs ${round(impact)}% more per token than ${usd(smallUsd)}`, round(impact), T.maxImpactPct, e.quote);
+  } else add('price_impact', 'review', 'no Jupiter quote to measure price impact', String(e.quote.data?.errorCode ?? e.quote.status), T.maxImpactPct, e.quote);
+
+  const market = marketPrice(e);
+  const age = market ? Math.max(0, Math.round((now - market.at) / 1000)) : null;
+  const fresh = age !== null && age <= T.maxPriceAgeSec;
+  if (!market) add('market_price', 'review', 'no CoinGecko market price', null, T.maxPriceAgeSec, e.coinPrice ?? e.info);
+  else add('market_price', fresh ? 'pass' : 'review', fresh ? `${market.basis}, ${age}s old` : `market price stale: ${market.basis} is ${age}s old`, age, T.maxPriceAgeSec, market.from);
+
+  const out = e.agentOutAmount !== undefined ? num(e.agentOutAmount) : full;
+  const decimals = num(info?.decimals);
+  if (!market || !out || decimals === null) add('quote_vs_market', 'review', 'cannot compare the quote with a market price', null, T.maxOverpayPct, e.quote);
+  else {
+    const diff = (e.amountUsd / (out / 10 ** decimals) / market.price - 1) * 100;
+    const who = e.agentOutAmount !== undefined ? 'your quote' : 'Jupiter quote';
+    const message = `${who} is ${Math.abs(round(diff, 1))}% ${diff >= 0 ? 'above' : 'below'} the market price`;
+    if (diff > T.maxOverpayPct) add('quote_vs_market', fresh ? 'decline' : 'review', fresh ? message : `${message}, but the market price is stale`, round(diff, 1), T.maxOverpayPct, e.quote);
+    else if (diff < -T.maxUnderpricePct) add('quote_vs_market', 'review', message, round(diff, 1), -T.maxUnderpricePct, e.quote);
+    else add('quote_vs_market', fresh ? 'pass' : 'review', fresh ? message : `${message}, but the market price is stale`, round(diff, 1), T.maxOverpayPct, e.quote);
+  }
+
+  // Can the token be sold back?
+  const code = String(e.sellQuote?.data?.errorCode ?? '');
+  if (e.sellQuote?.ok && num(e.sellQuote.data?.outAmount) && small) {
+    const back = (Number(e.sellQuote.data.outAmount) / Number(e.quoteSmall.data.inAmount)) * 100;
+    add('sell_route', 'pass', `a small position can be sold straight back, returning ${round(back, 1)}%`, round(100 - back, 1), null, e.sellQuote);
+  } else if (/NOT_TRADABLE|NO_ROUTE|COULD_NOT_FIND_ANY_ROUTE/.test(code)) add('sell_route', 'decline', 'no route to sell back even a small position', code, null, e.sellQuote);
+  else add('sell_route', 'review', 'could not get a sell-back quote', code || null, null, e.sellQuote);
+
+  const honeypot = info?.is_honeypot;
+  if (honeypot === true || honeypot === 'yes') add('honeypot', 'decline', 'CoinGecko flags this token as a honeypot', honeypot, 'no', e.info);
+  else if (honeypot === false || honeypot === 'no') add('honeypot', 'pass', 'not flagged as a honeypot', honeypot, 'no', e.info);
+  else if (info) add('honeypot', 'not_available', 'CoinGecko reports "unknown" for honeypot status; see sell_route and freeze_authority', 'unknown', 'no', e.info);
+  else add('honeypot', 'review', 'honeypot status unavailable', null, 'no', e.info);
+
+  // Holder concentration, leaving out pool accounts and labelled wallets
+  const holders = e.holders.ok ? e.holders.data?.holders : null;
+  if (!holders?.length) add('holder_concentration', 'review', 'holder data unavailable', null, T.maxTop10Pct, e.holders);
+  else {
+    const poolSet = new Set(every.map(p => p.address));
+    const top10 = round(holders.filter((h: any) => !h.label && !poolSet.has(h.address)).slice(0, 10).reduce((s: number, h: any) => s + Number(h.percentage), 0), 1);
+    if (top10 <= T.maxTop10Pct) add('holder_concentration', 'pass', `top 10 unlabelled wallets hold ${top10}%`, top10, T.maxTop10Pct, e.holders);
+    else if (established) add('holder_concentration', 'info', `top 10 unlabelled wallets hold ${top10}%; informational because the token is established (${cover}); large wallets may be treasuries or exchanges`, top10, T.maxTop10Pct, e.holders);
+    else add('holder_concentration', 'decline', `top 10 unlabelled wallets hold ${top10}%`, top10, T.maxTop10Pct, e.holders);
+  }
+
+  // Anomalous trades: information only
+  const trades = Object.values(e.trades).filter(f => f.ok).flatMap(f => f.data ?? []);
+  if (!trades.length) add('anomalous_trades', 'review', 'no trade data', null, null, Object.values(e.trades)[0]);
+  else {
+    const pct = round((trades.filter((t: any) => t.attributes.is_anomalous).length / trades.length) * 100, 1);
+    add('anomalous_trades', 'info', `${pct}% of ${trades.length} recent trades marked anomalous (information only)`, pct, null, Object.values(e.trades)[0]);
+  }
+
+  // Too new to judge: no pool older than a day
+  const oldest = Math.min(...every.map(p => p.created ?? Infinity));
+  if (!Number.isFinite(oldest)) add('token_age', 'review', 'token age unknown', null, T.tooNewHours, e.pools);
+  else {
+    const hours = round((now - oldest) / 3_600_000, 1);
+    const missing = checks.filter(c => c.status === 'review' || c.status === 'not_available').map(c => c.id);
+    if (hours < T.tooNewHours) add('token_age', 'review', `too new to judge: oldest pool is ${hours}h old${missing.length ? `; missing or unconfirmed: ${missing.join(', ')}` : ''}`, hours, T.tooNewHours, e.pools);
+    else add('token_age', 'pass', `trading for at least ${Math.floor(hours / 24)} days`, hours, T.tooNewHours, e.pools);
+  }
+
+  const declined = checks.filter(c => c.status === 'decline'), review = checks.filter(c => c.status === 'review');
+  return {
+    verdict: declined.length ? 'DECLINE' : review.length ? 'REVIEW' : 'APPROVE',
+    mint: e.mint, amountUsd: e.amountUsd, checkedAt: new Date(now).toISOString(),
+    established: { is: established, depthUsd: deep ? round(deep.reserve) : null, ageDays: ageDays === null ? null : Math.floor(ageDays), dex: deep?.dex ?? null, pool: deep?.address ?? null },
+    reasons: (declined.length ? declined : review).map(c => c.id),
+    checks,
+  };
+}
