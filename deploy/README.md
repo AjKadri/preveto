@@ -12,19 +12,26 @@ For an Ubuntu server with Docker and Caddy. Nothing here touches other services.
     cp .env.example .env && chmod 600 .env
 Edit `.env`: set `COINGECKO_API_KEY`, and `SOLANA_KEYPAIR_PATH=data/anchor-wallet.json`.
 
-## 2. State (from your own machine, in the project folder)
-Keeps the flag history, the signing key and the anchoring wallet. These files are secrets: copy them over SSH only, and never paste them anywhere.
+## 2. Data (from your own machine, in the project folder)
+Carries the flag history, anchor records and verdict signing key over, so earlier catches and signatures stay valid. Stop any copy running on your machine first.
 
     ssh USER@SERVER 'mkdir -p preveto/data && chmod 700 preveto/data'
-    scp -p data/flags.jsonl data/anchors.jsonl data/verdict-key.pem data/anchor-wallet.json USER@SERVER:preveto/data/
+    scp -p data/flags.jsonl data/anchors.jsonl data/verdict-key.pem USER@SERVER:preveto/data/
+    scp -p data/anchor-wallet.json USER@SERVER:preveto/data/
 
-Then on the server (the container runs as user id 1000):
+The last two files are private keys: copy them over SSH only, and never paste them anywhere.
 
+Then on the server. Check the history arrived before handing the folder to the container, which runs as user id 1000:
+
+    wc -l data/flags.jsonl data/anchors.jsonl
+    chmod 600 data/anchor-wallet.json data/verdict-key.pem
     sudo chown -R 1000:1000 data && sudo chmod 700 data
 
 ## 3. Run
     docker compose -f deploy/docker-compose.yml up -d --build
     curl -s http://127.0.0.1:8787/health
+    curl -s 'http://127.0.0.1:8787/api/feed?limit=3'      # earlier catches must be listed
+    docker compose -f deploy/docker-compose.yml exec preveto node scripts/verify-anchors.ts
 
 ## 4. Caddy
 Find where the main Caddyfile imports per-project files from, copy the site file there, then validate and reload:
