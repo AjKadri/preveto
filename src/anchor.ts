@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { SERVICE_ID } from './config.ts';
 import { base58, loadKeypair, memoMessage, rpc, signMessage, transaction } from './solana.ts';
 import { recordHash, type FlagEvent, type FlagStore } from './flags.ts';
 
@@ -9,7 +10,7 @@ export interface Anchor { batch: number; fromSeq: number; toSeq: number; prevHas
 const GENESIS = '0'.repeat(64);
 
 export const batchHash = (prevHash: string, events: FlagEvent[]) => createHash('sha256').update([prevHash, ...events.map(recordHash)].join('\n')).digest('hex');
-export const memoFor = (batch: number, fromSeq: number, toSeq: number, hash: string) => `second-opinion:v1:${batch}:${fromSeq}-${toSeq}:${hash}`;
+export const memoFor = (batch: number, fromSeq: number, toSeq: number, hash: string) => `${SERVICE_ID}:v1:${batch}:${fromSeq}-${toSeq}:${hash}`;
 export const readAnchors = (path = 'data/anchors.jsonl'): Anchor[] => (existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
 
 export function nextBatch(events: FlagEvent[], anchors: Anchor[]) {

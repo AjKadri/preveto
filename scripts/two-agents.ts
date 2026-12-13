@@ -1,6 +1,6 @@
 // M2 acceptance: agent A is declined, then agent B is declined from the shared flag. Runs against a live service.
 import { writeFileSync } from 'node:fs';
-const base = process.env.SECOND_OPINION_URL || 'http://127.0.0.1:8787';
+const base = process.env.SERVICE_URL || 'http://127.0.0.1:8787';
 const mint = process.argv[2] ?? '6VWFSyAPdsD2hMEiUQoQbmiR95r5QFakk3Fo6W4ojLh';
 const post = async (path: string, body: unknown) => (await fetch(base + path, { method: 'POST', body: JSON.stringify(body) })).json() as Promise<any>;
 const timed = async (body: unknown) => { const t = performance.now(); const v = await post('/check', body); return { v, ms: Math.round(performance.now() - t) }; };

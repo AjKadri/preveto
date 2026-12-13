@@ -1,4 +1,6 @@
-export const SERVICE_NAME = 'Second Opinion'; // working name, change here only
+export const SERVICE_NAME = 'Preveto'; // the one place the name is set
+/** Lower-case form for tool names and on-chain memos. */
+export const SERVICE_ID = SERVICE_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 export const ATTRIBUTION = { text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com/en/api' };
 
 export const SOL = 'So11111111111111111111111111111111111111112';

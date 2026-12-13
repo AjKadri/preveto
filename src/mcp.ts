@@ -1,10 +1,10 @@
 // Minimal MCP server logic (tools only), shared by the HTTP and stdio transports.
-import { SERVICE_NAME } from './config.ts';
+import { SERVICE_ID, SERVICE_NAME } from './config.ts';
 import { BadRequest } from './check.ts';
 import type { SignedVerdict } from './types.ts';
 
 const TOOL = {
-  name: 'check_trade',
+  name: `${SERVICE_ID}_check_trade`,
   description: 'Check a Solana token purchase before signing it. Returns APPROVE, DECLINE or REVIEW with every check, its data source and a signature. Act only on APPROVE.',
   inputSchema: {
     type: 'object',

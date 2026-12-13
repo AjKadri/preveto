@@ -1,5 +1,5 @@
 {
-  "name": "second-opinion",
+  "name": "preveto",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },

@@ -54,8 +54,8 @@ test('HTTP and MCP: check, verify, bad input', async t => {
 
   const rpc = async (method: string, params?: object) => (await post('/mcp', { jsonrpc: '2.0', id: 1, method, params })).json() as Promise<any>;
   assert.ok((await rpc('initialize', { protocolVersion: '2025-06-18' })).result.capabilities.tools);
-  assert.equal((await rpc('tools/list')).result.tools[0].name, 'check_trade');
-  const called = await rpc('tools/call', { name: 'check_trade', arguments: { mint: MINT } });
+  assert.equal((await rpc('tools/list')).result.tools[0].name, 'preveto_check_trade');
+  const called = await rpc('tools/call', { name: 'preveto_check_trade', arguments: { mint: MINT } });
   assert.ok(verifyVerdict(called.result.structuredContent, key));
   assert.equal((await post('/mcp', { jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202);
   assert.equal((await post('/mcp', {}, { origin: 'https://evil.example' })).status, 403);

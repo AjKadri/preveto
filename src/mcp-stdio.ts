@@ -4,8 +4,8 @@ import { handleRpc } from './mcp.ts';
 import { loadKey } from './sign.ts';
 import type { SignedVerdict } from './types.ts';
 
-// With SECOND_OPINION_URL set, checks go to the running service and share its network.
-const url = process.env.SECOND_OPINION_URL;
+// With SERVICE_URL set, checks go to the running service and share its network.
+const url = process.env.SERVICE_URL;
 const check: (input: unknown) => Promise<SignedVerdict> = url
   ? async input => (await fetch(`${url}/check`, { method: 'POST', body: JSON.stringify(input) })).json() as Promise<SignedVerdict>
   : createChecker(loadKey());
