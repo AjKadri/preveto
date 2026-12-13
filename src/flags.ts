@@ -11,6 +11,7 @@ const MIN = 60_000, HOUR = 3_600_000;
 export interface FlagEvent {
   seq: number; kind: 'flag' | 'clear'; id: string; mint: string; type: FlagType; at: string;
   expiresAt?: string; detectedBy?: 'check' | 'scanner'; checks: Check[]; requestHash?: string; hash: string;
+  trustedUsd?: number; // liquidity pulls: value of the SOL or stablecoins removed
 }
 
 // Which decline checks become which flag. Anything that depends on the caller's trade size or quote is not here.
@@ -58,12 +59,12 @@ export class FlagStore {
   }
 
   /** One open flag per token and type. */
-  raise(f: { mint: string; type: FlagType; detectedBy: 'check' | 'scanner'; checks: Check[]; young: boolean; requestHash?: string }, now: number): FlagEvent {
+  raise(f: { mint: string; type: FlagType; detectedBy: 'check' | 'scanner'; checks: Check[]; young: boolean; requestHash?: string; trustedUsd?: number }, now: number): FlagEvent {
     const existing = this.active(now, f.mint).find(e => e.type === f.type);
     if (existing) return existing;
     return this.append({
       kind: 'flag', id: `${f.type}:${f.mint}:${now}`, mint: f.mint, type: f.type, at: new Date(now).toISOString(),
-      expiresAt: new Date(now + lifetime(f.type, f.young)).toISOString(), detectedBy: f.detectedBy, checks: f.checks, requestHash: f.requestHash,
+      expiresAt: new Date(now + lifetime(f.type, f.young)).toISOString(), detectedBy: f.detectedBy, checks: f.checks, requestHash: f.requestHash, trustedUsd: f.trustedUsd,
     });
   }
 

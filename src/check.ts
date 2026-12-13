@@ -17,7 +17,7 @@ export function parseRequest(body: any): CheckRequest {
   return { mint, amountUsd, quoteOutAmount };
 }
 
-export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null)) {
+export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null), onServed: (fromNetwork: boolean, ms: number) => void = () => {}) {
   const recent = new Map<string, { at: number; mint: string; result: Promise<SignedVerdict> }>();
 
   /** Answer straight from the network: no upstream calls, the original evidence. */
@@ -70,10 +70,16 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
     const requestHash = createHash('sha256').update(canonical(req)).digest('hex');
     const now = clock();
     const flags = store.active(now, req.mint);
-    if (flags.length) return Promise.resolve(fromFlags(req, requestHash, flags));
+    const started = performance.now();
+    if (flags.length) {
+      const answer = fromFlags(req, requestHash, flags);
+      onServed(true, performance.now() - started);
+      return Promise.resolve(answer);
+    }
     for (const [k, v] of recent) if (now - v.at > FRESHNESS_MS) recent.delete(k);
     const hit = recent.get(requestHash);
     if (hit) return hit.result;
+    void Promise.resolve().then(() => onServed(false, 0));
     const result = run(req, requestHash);
     recent.set(requestHash, { at: now, mint: req.mint, result });
     return result;

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preveto: veto bad trades before your agent signs</title>
+<meta name="description" content="Pre-trade checks for AI agents on Solana, grounded in live CoinGecko and Solana data.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/landing.js"></script>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="/">Preveto</a>
+  <div class="links">
+    <a href="#how">How it works</a><a href="#checks">Checks</a><a href="/app/feed">Network feed</a><a href="#developers">Developers</a><a href="https://github.com/AjKadri/preveto" rel="noopener">GitHub</a>
+  </div>
+  <a class="btn small" href="#try">Try a check</a>
+</div></nav>
+
+<header class="wrap hero">
+  <div>
+    <p class="eyebrow">Pre-trade checks for AI agents on Solana</p>
+    <h1><span class="accent">Veto</span> bad trades before your agent signs.</h1>
+    <p class="lead">Preveto checks every trade against live CoinGecko and Solana data. When one agent gets caught, every agent is protected.</p>
+    <div class="actions"><a class="btn" href="#try">Try a check</a><a class="btn ghost" href="#developers">Add to your agent</a></div>
+  </div>
+  <div class="hero-art">
+    <svg class="cubes" id="cubes" viewBox="0 0 460 170" role="img" aria-label="Line drawing of token pools, one of them declined"></svg>
+    <div id="latest"><p class="mono muted">Loading the latest real decline…</p></div>
+  </div>
+</header>
+
+<div class="stats"><div class="wrap">
+  <div class="stat"><b id="s-pulls">–</b><span>liquidity pulls caught</span><small id="s-pulls-w"></small></div>
+  <div class="stat"><b id="s-value">–</b><span>SOL and stablecoins pulled</span><small id="s-value-w"></small></div>
+  <div class="stat"><b id="s-ms">–</b><span>network decline time</span><small id="s-ms-w"></small></div>
+  <div class="stat"><b id="s-checks">–</b><span>checks run</span><small id="s-checks-w"></small></div>
+</div></div>
+
+<div class="band">
+<section id="how"><div class="wrap reveal">
+  <div class="head"><p class="eyebrow">How it works</p><h2>Ask before you sign.</h2></div>
+  <div class="steps">
+    <div class="step"><p class="eyebrow">01 · Ask</p><h3>The agent sends its planned trade</h3><p>A token, a size and, if it has one, its own quote. Over MCP or a single HTTP call.</p></div>
+    <div class="step"><p class="eyebrow">02 · Verdict</p><h3>Approve, decline or review</h3><p>Every reason carries its value, threshold, source and time. The verdict is signed. Missing data never approves.</p></div>
+    <div class="step"><p class="eyebrow">03 · Network</p><h3>One decline protects everyone</h3><p>A fact about a token becomes a shared flag, so the next agent is declined at once, with the same evidence.</p></div>
+  </div>
+  <div class="network">
+    <svg id="network" viewBox="0 0 440 440" role="img" aria-label="A flag spreading from one agent to the others"></svg>
+    <div>
+      <p class="eyebrow">The network</p>
+      <h2>Caught once. Refused everywhere.</h2>
+      <p class="lead">A scanner also watches pools for liquidity being pulled, so a flag can be waiting before any agent asks.</p>
+      <div id="example"></div>
+    </div>
+  </div>
+</div></section>
+</div>
+
+<section id="checks"><div class="wrap reveal">
+  <div class="head"><p class="eyebrow">What we check</p><h2>Rules, not guesses.</h2></div>
+  <div class="grid">
+    <div class="card"><i class="icon i-sell"></i><h3>Can you sell it back?</h3><p>A small position is quoted straight back. No route out means no buy.</p><span class="source">Jupiter quote</span></div>
+    <div class="card"><i class="icon i-pull"></i><h3>Liquidity pulled</h3><p>Large removals in the last hour, on the exchanges that publish them.</p><span class="source">CoinGecko liquidity events</span></div>
+    <div class="card"><i class="icon i-price"></i><h3>Quote vs market price</h3><p>Paying well above a fresh market price is declined. A stale price means review.</p><span class="source">CoinGecko price · Jupiter</span></div>
+    <div class="card"><i class="icon i-size"></i><h3>Trade size vs pool depth</h3><p>A trade too big for the pool, or one that moves its price, is stopped.</p><span class="source">CoinGecko pools</span></div>
+    <div class="card"><i class="icon i-key"></i><h3>Mint and freeze authority</h3><p>Who can print or freeze the token, with known issuers and stake pools named.</p><span class="source">CoinGecko · Solana RPC</span></div>
+    <div class="card"><i class="icon i-holders"></i><h3>Holder concentration</h3><p>A few wallets holding most of the supply counts against young tokens.</p><span class="source">CoinGecko top holders</span></div>
+    <div class="card"><i class="icon i-new"></i><h3>Too new to judge</h3><p>A token with less than a day of trading gets a review, naming what is missing.</p><span class="source">CoinGecko pools</span></div>
+  </div>
+</div></section>
+
+<section id="try"><div class="wrap reveal">
+  <div class="head"><p class="eyebrow">Try a check</p><h2>Paste a token.</h2><p class="lead">Free, on live data. No wallet, no key, nothing to install.</p></div>
+  <form class="check" id="form">
+    <label>Token mint address<input name="mint" required spellcheck="false" autocomplete="off" placeholder="Solana token address"></label>
+    <label>Trade size, USD<input name="amount" type="number" min="1" max="10000000" value="100" required></label>
+    <button class="btn">Check</button>
+  </form>
+  <div class="samples" id="samples"></div>
+  <div id="result" aria-live="polite"></div>
+</div></section>
+
+<section><div class="wrap reveal">
+  <div class="head"><p class="eyebrow">Proof</p><h2>Signed verdicts. History on Solana.</h2><p class="lead">Batches of flag records are fingerprinted in Solana transactions, so they cannot be quietly changed.</p></div>
+  <div id="anchors"></div>
+  <p class="actions"><a class="btn ghost" href="/app/verify">Verify a verdict</a></p>
+</div></section>
+
+<div class="band">
+<section id="developers"><div class="wrap dev reveal">
+  <div><p class="eyebrow">Developers</p><h2>Two lines into your agent.</h2><p class="lead">Add the MCP server, or call one endpoint. Act only on APPROVE.</p><p class="actions"><a class="btn ghost" id="docs" href="https://github.com/AjKadri/preveto#readme" rel="noopener">Docs</a></p></div>
+  <div class="code">
+    <div class="tabs" role="tablist"><button role="tab" data-tab="mcp" aria-selected="true">MCP</button><button role="tab" data-tab="http" aria-selected="false">HTTP</button></div>
+    <pre id="tab-mcp"></pre><pre id="tab-http" hidden></pre>
+  </div>
+</div></section>
+</div>
+
+<section><div class="wrap reveal">
+  <div class="head"><p class="eyebrow">Public feed</p><h2>Latest declines.</h2></div>
+  <div class="list" id="feed"></div>
+  <p class="actions"><a class="btn" href="/app/feed">See all</a></p>
+</div></section>
+
+<footer><div class="wrap">
+  <a class="attr" href="https://www.coingecko.com/en/api" rel="noopener">Powered by CoinGecko API</a>
+  <span><a href="https://github.com/AjKadri/preveto" rel="noopener">GitHub</a></span>
+  <span>Preveto gives checks, not financial advice. It never holds funds or trades for you.</span>
+</div></footer>
+</body>
+</html>

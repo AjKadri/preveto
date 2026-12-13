@@ -8,9 +8,12 @@ import { anchorOnce, readAnchors } from './anchor.ts';
 import { startScanner } from './scanner.ts';
 import { feed, proof } from './feed.ts';
 import { createLimiter } from './limit.ts';
+import { createStats } from './stats.ts';
+import { serveStatic } from './static.ts';
+import { networkStats } from './feed.ts';
 import { loadKey, publicKeyOf, verifyVerdict } from './sign.ts';
 
-export function createApp(key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore()), limit = createLimiter({ perMinute: Number(process.env.RATE_PER_MINUTE || 30), perDay: Number(process.env.CHECKS_PER_DAY || 5_000) })) {
+export function createApp(key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore()), limit = createLimiter({ perMinute: Number(process.env.RATE_PER_MINUTE || 30), perDay: Number(process.env.CHECKS_PER_DAY || 5_000) }), stats = createStats(null)) {
   const send = (res: ServerResponse, status: number, body?: unknown) => {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(body === undefined ? undefined : JSON.stringify(body));
@@ -32,7 +35,7 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
       }
       if (route === 'GET /api/feed') {
         const q = url.searchParams;
-        return send(res, 200, feed(check.store.events, { limit: Number(q.get('limit')) || undefined, before: Number(q.get('before')) || undefined, mint: q.get('mint') || undefined, status: q.get('status') || undefined }, Date.now()));
+        return send(res, 200, feed(check.store.events, { limit: Number(q.get('limit')) || undefined, before: Number(q.get('before')) || undefined, mint: q.get('mint') || undefined, type: q.get('type') || undefined, status: q.get('status') || undefined }, Date.now()));
       }
       const record = route.match(/^GET \/api\/records\/(\d{1,9})$/);
       if (record) {
@@ -49,6 +52,8 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
         }) : [];
         return send(res, 200, { signatureValid, publicKey: publicKeyOf(key), flags, attribution: ATTRIBUTION });
       }
+      if (req.method === 'GET' && serveStatic(url.pathname, res)) return;
+      if (route === 'GET /api/stats') return send(res, 200, { ...networkStats(check.store.events, Date.now()), ...stats.summary(), attribution: ATTRIBUTION });
       if (route === 'GET /health') return send(res, 200, { ok: true, service: SERVICE_NAME });
       if (route === 'GET /pubkey') return send(res, 200, { alg: 'ed25519', publicKey: publicKeyOf(key) });
       if (route === 'POST /check') return send(res, 200, await check(await readJson(req)));
@@ -76,9 +81,10 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
 
 if (import.meta.main) {
   const port = Number(process.env.PORT || 8787);
-  const key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore());
+  const stats = createStats();
+  const key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore(), stats.record);
   const host = process.env.HOST || '127.0.0.1';
-  createApp(key, check).listen(port, host, () => console.log(`${SERVICE_NAME} on http://${host}:${port}`));
+  createApp(key, check, undefined, stats).listen(port, host, () => console.log(`${SERVICE_NAME} on http://${host}:${port}`));
   if (process.env.SCANNER === '1') startScanner(check.store, { callsPerMin: Number(process.env.SCAN_CALLS_PER_MIN || 15) });
   const wallet = process.env.SOLANA_KEYPAIR_PATH;
   if (wallet) {

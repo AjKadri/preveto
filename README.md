@@ -8,7 +8,7 @@ A check an AI agent runs before it moves money on Solana. It answers **APPROVE**
 Needs Node 24 or newer and a CoinGecko API key (Analyst plan). There are no packages to install.
 
     cp .env.example .env   # add your key
-    npm start              # http://127.0.0.1:8787
+    npm start              # website at http://127.0.0.1:8787, app at /app
     npm test
 
 ## API

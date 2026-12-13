@@ -16,6 +16,18 @@ export function netRemoved(events: any[], now: number): number {
     return sum + (a.kind === 'remove' ? 1 : -1) * Number(a.volume_in_usd);
   }, 0);
 }
+/** Net SOL and stablecoins that left the pool in the window, in USD. */
+export function netTrustedRemoved(events: any[], now: number): number {
+  const sum = (events ?? []).reduce((total, e) => {
+    const a = e.attributes;
+    if (Date.parse(a.block_timestamp) < now - T.pullWindowMin * 60_000) return total;
+    const side = TRUSTED_QUOTES.has(a.quote_token_address) ? 'quote' : TRUSTED_QUOTES.has(a.base_token_address) ? 'base' : null;
+    if (!side) return total;
+    const usd = Number(a[`${side}_token_amount`]) * Number(a[`${side}_token_price_in_usd`]);
+    return Number.isFinite(usd) ? total + (a.kind === 'remove' ? usd : -usd) : total;
+  }, 0);
+  return Math.max(0, Math.round(sum));
+}
 export const pulledPct = (net: number, stillHeld: number) => (net > 0 ? (net / (stillHeld + net)) * 100 : 0);
 
 interface Watched { pool: string; mint: string; name: string; reserve: number }
@@ -58,7 +70,7 @@ export function startScanner(store: FlagStore, { callsPerMin = 15, maxPools = 10
     const pct = Number(pulledPct(net, held).toFixed(1));
     if (pct <= T.maxPullPct) return;
     const check: Check = { id: 'liquidity_pull', status: 'decline', message: `$${Math.round(net).toLocaleString('en-US')} of liquidity removed in the last ${T.pullWindowMin} minutes from pool ${w.pool}`, value: pct, threshold: T.maxPullPct, source, fetched_at };
-    store.raise({ mint: w.mint, type: 'liquidity_pulled', detectedBy: 'scanner', checks: [check], young: false }, now);
+    store.raise({ mint: w.mint, type: 'liquidity_pulled', detectedBy: 'scanner', checks: [check], young: false, trustedUsd: netTrustedRemoved(events, now) }, now);
     stats.pullsFlagged++;
     console.log(`flagged ${w.name} ${w.mint}: ${check.message} (${pct}%)`);
   }

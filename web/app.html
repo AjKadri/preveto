@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preveto app</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body class="app-page">
+<nav><div class="wrap">
+  <a class="brand" href="/">Preveto</a>
+  <div class="links"><a href="/app">Check</a><a href="/app/feed">Feed</a><a href="/app/verify">Verify</a></div>
+  <a class="btn small" href="/#developers">Add to your agent</a>
+</div></nav>
+<main class="app"><div class="wrap">
+  <div id="view-check" class="stack" hidden>
+    <div><p class="eyebrow">Check</p><h1>Check a trade</h1><p class="muted">Live data. Free, no wallet, no key.</p></div>
+    <form class="check" id="form">
+      <label>Token mint address<input name="mint" required spellcheck="false" autocomplete="off" placeholder="Solana token address"></label>
+      <label>Trade size, USD<input name="amount" type="number" min="1" max="10000000" value="100" required></label>
+      <button class="btn">Check</button>
+    </form>
+    <div class="samples" id="samples"></div>
+    <div id="result" class="stack" aria-live="polite"></div>
+  </div>
+  <div id="view-feed" class="stack" hidden>
+    <div><p class="eyebrow">Network feed</p><h1>Declines and cleared flags</h1></div>
+    <div class="row">
+      <label>Reason<select id="type"><option value="">All reasons</option></select></label>
+      <label>Status<select id="status"><option value="">Any status</option><option value="active">Active</option><option value="cleared">Cleared</option><option value="expired">Expired</option></select></label>
+    </div>
+    <div class="list" id="feed"></div>
+    <div><button class="btn ghost" id="more" hidden>Load more</button></div>
+  </div>
+  <div id="view-verify" class="stack" hidden>
+    <div><p class="eyebrow">Verify</p><h1>Verify a signed verdict</h1><p class="muted">Paste the whole verdict as JSON. It is checked against this service's signing key.</p></div>
+    <label>Signed verdict<textarea id="verdict" spellcheck="false" placeholder='{ "service": "Preveto", … }'></textarea></label>
+    <div><button class="btn" id="verify">Verify</button></div>
+    <div id="verified" class="stack" aria-live="polite"></div>
+  </div>
+</div></main>
+<footer><div class="wrap">
+  <a class="attr" href="https://www.coingecko.com/en/api" rel="noopener">Powered by CoinGecko API</a>
+  <span>Preveto gives checks, not financial advice. It never holds funds or trades for you.</span>
+</div></footer>
+</body>
+</html>

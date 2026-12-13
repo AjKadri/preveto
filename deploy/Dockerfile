@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package.json ./
 COPY src ./src
 COPY scripts ./scripts
+COPY web ./web
 RUN mkdir data && chown node:node data
 USER node
 ENV HOST=0.0.0.0 PORT=8787

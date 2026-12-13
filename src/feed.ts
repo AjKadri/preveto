@@ -24,11 +24,24 @@ export function scannerStats(path = 'data/scanner-stats.json'): unknown {
   try { return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null; } catch { return null; }
 }
 
+export function networkStats(events: FlagEvent[], now: number) {
+  const flags = events.filter(e => e.kind === 'flag');
+  const pulls = flags.filter(e => e.type === 'liquidity_pulled');
+  const valued = pulls.filter(e => typeof e.trustedUsd === 'number');
+  return {
+    pulls: pulls.length, pullsSince: pulls[0]?.at ?? null,
+    // Only SOL and stablecoins that left the pool: the other side is priced by the pool itself and can be inflated.
+    pulledTrustedUsd: valued.length ? Math.round(valued.reduce((s, e) => s + e.trustedUsd!, 0)) : null, pulledTrustedSince: valued[0]?.at ?? null,
+    flaggedTokens: new Set(flags.map(e => e.mint)).size,
+    activeFlags: flags.filter(f => Date.parse(f.expiresAt!) > now && !events.some(e => e.kind === 'clear' && e.id === f.id)).length,
+  };
+}
+
 /** Newest first. `before` is the seq of the last item already shown. */
-export function feed(events: FlagEvent[], query: { limit?: number; before?: number; mint?: string; status?: string }, now: number, anchors = readAnchors()) {
+export function feed(events: FlagEvent[], query: { limit?: number; before?: number; mint?: string; status?: string; type?: string }, now: number, anchors = readAnchors()) {
   const limit = Math.min(Math.max(Math.trunc(query.limit || 50), 1), 200);
   const all = events.filter(e => e.kind === 'flag').map(f => describe(f, events, anchors, now));
-  const items = all.filter(i => (!query.before || i.seq < query.before) && (!query.mint || i.mint === query.mint) && (!query.status || i.status === query.status))
+  const items = all.filter(i => (!query.before || i.seq < query.before) && (!query.mint || i.mint === query.mint) && (!query.status || i.status === query.status) && (!query.type || i.type === query.type))
     .reverse().slice(0, limit);
   const count = (key: 'type' | 'status' | 'detectedBy') => all.reduce<Record<string, number>>((m, i) => ((m[i[key]!] = (m[i[key]!] ?? 0) + 1), m), {});
   return {
