@@ -8,13 +8,7 @@ For an Ubuntu server with Docker and Caddy. Nothing here touches other services.
 - **Stop the copy running on your own machine first.** Two running copies would write two separate flag histories to Solana.
 
 ## 1. Code and settings (on the server)
-While the repository is private, the server needs a read-only deploy key. Create one there, then add the printed public key under the repository's Settings > Deploy keys (leave write access off):
-
-    ssh-keygen -t ed25519 -N '' -f ~/.ssh/preveto_deploy && cat ~/.ssh/preveto_deploy.pub
-
-Then clone with that key:
-
-    git clone -b m3-backend -c core.sshCommand='ssh -i ~/.ssh/preveto_deploy' git@github.com:AjKadri/preveto.git && cd preveto   # drop -b once merged
+    git clone -b m3-backend https://github.com/AjKadri/preveto.git && cd preveto   # drop -b once merged
     cp .env.example .env && chmod 600 .env
 Edit `.env`: set `COINGECKO_API_KEY`, and `SOLANA_KEYPAIR_PATH=data/anchor-wallet.json`.
 
