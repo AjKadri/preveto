@@ -1,0 +1,19 @@
+name: preveto
+services:
+  preveto:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      HOST: 0.0.0.0
+      SCANNER: "1"
+      TRUST_PROXY: "1"
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8787}:8787" # reachable only through Caddy on the host
+    volumes:
+      - ../data:/app/data
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

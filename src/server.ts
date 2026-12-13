@@ -6,9 +6,11 @@ import { collect } from './collect.ts';
 import { FlagStore, publicFlag } from './flags.ts';
 import { anchorOnce, readAnchors } from './anchor.ts';
 import { startScanner } from './scanner.ts';
+import { feed, proof } from './feed.ts';
+import { createLimiter } from './limit.ts';
 import { loadKey, publicKeyOf, verifyVerdict } from './sign.ts';
 
-export function createApp(key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore())) {
+export function createApp(key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore()), limit = createLimiter({ perMinute: Number(process.env.RATE_PER_MINUTE || 30), perDay: Number(process.env.CHECKS_PER_DAY || 5_000) })) {
   const send = (res: ServerResponse, status: number, body?: unknown) => {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(body === undefined ? undefined : JSON.stringify(body));
@@ -20,7 +22,33 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
   };
   return createServer(async (req, res) => {
     try {
-      const route = `${req.method} ${(req.url ?? '').split('?')[0]}`;
+      const url = new URL(req.url ?? '/', 'http://local');
+      const route = `${req.method} ${url.pathname}`;
+      // Behind our own proxy the last forwarded address is the caller; otherwise the header cannot be trusted.
+      const who = (process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim()) || req.socket.remoteAddress || 'unknown';
+      if (['POST /check', 'POST /recheck', 'POST /mcp'].includes(route)) {
+        const allowed = limit(who);
+        if (allowed !== 'ok') return send(res, 429, { error: allowed === 'too_fast' ? 'too many requests, try again in a minute' : 'daily check limit reached', verdict: 'REVIEW' });
+      }
+      if (route === 'GET /api/feed') {
+        const q = url.searchParams;
+        return send(res, 200, feed(check.store.events, { limit: Number(q.get('limit')) || undefined, before: Number(q.get('before')) || undefined, mint: q.get('mint') || undefined, status: q.get('status') || undefined }, Date.now()));
+      }
+      const record = route.match(/^GET \/api\/records\/(\d{1,9})$/);
+      if (record) {
+        const found = proof(check.store.events, Number(record[1]));
+        return found ? send(res, 200, found) : send(res, 404, { error: 'no such record' });
+      }
+      if (route === 'POST /api/verify') {
+        const verdict = await readJson(req);
+        const signatureValid = verifyVerdict(verdict, key);
+        // Flag details are only looked up for a verdict that really is ours.
+        const flags = signatureValid ? (verdict.network?.flags ?? []).map((f: any) => {
+          const stored = check.store.events.find(e => e.kind === 'flag' && e.hash === f.recordHash);
+          return { id: f.id, found: !!stored, proof: stored ? `/api/records/${stored.seq}` : null };
+        }) : [];
+        return send(res, 200, { signatureValid, publicKey: publicKeyOf(key), flags, attribution: ATTRIBUTION });
+      }
       if (route === 'GET /health') return send(res, 200, { ok: true, service: SERVICE_NAME });
       if (route === 'GET /pubkey') return send(res, 200, { alg: 'ed25519', publicKey: publicKeyOf(key) });
       if (route === 'POST /check') return send(res, 200, await check(await readJson(req)));
@@ -49,7 +77,8 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
 if (import.meta.main) {
   const port = Number(process.env.PORT || 8787);
   const key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore());
-  createApp(key, check).listen(port, '127.0.0.1', () => console.log(`${SERVICE_NAME} on http://127.0.0.1:${port}`));
+  const host = process.env.HOST || '127.0.0.1';
+  createApp(key, check).listen(port, host, () => console.log(`${SERVICE_NAME} on http://${host}:${port}`));
   if (process.env.SCANNER === '1') startScanner(check.store, { callsPerMin: Number(process.env.SCAN_CALLS_PER_MIN || 15) });
   const wallet = process.env.SOLANA_KEYPAIR_PATH;
   if (wallet) {
