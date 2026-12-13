@@ -1,0 +1,128 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, verify, createPublicKey } from 'node:crypto';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createChecker } from '../src/check.ts';
+import { FlagStore } from '../src/flags.ts';
+import { batchHash, nextBatch } from '../src/anchor.ts';
+import { netRemoved, pulledPct } from '../src/scanner.ts';
+import { verifyVerdict } from '../src/sign.ts';
+import { base58, loadKeypair, memoMessage, signMessage, unbase58 } from '../src/solana.ts';
+import { evaluate } from '../src/rules.ts';
+import { MINT, NOW, evidence, fail, iso, ok } from './helpers.ts';
+
+const key = generateKeyPairSync('ed25519').privateKey;
+const noSell = () => evidence({ sellQuote: fail(400, 'NO_ROUTES_FOUND') });
+const setup = (make = noSell) => {
+  let now = NOW, calls = 0, current = make;
+  const store = new FlagStore(null);
+  const check = createChecker(key, async () => { calls++; return current(); }, () => now, store);
+  return { check, store, calls: () => calls, wait: (ms: number) => { now += ms; }, set: (f: typeof make) => { current = f; }, now: () => now };
+};
+
+test("one caller's decline protects the next, with the same evidence and no new lookups", async () => {
+  const n = setup();
+  const a = await n.check({ mint: MINT });
+  const b = await n.check({ mint: MINT, amountUsd: 5000 });
+  assert.equal(n.calls(), 1);
+  assert.equal(b.verdict, 'DECLINE');
+  assert.equal(b.network!.flags[0].type, 'cannot_sell');
+  assert.deepEqual(b.checks, a.checks.filter(c => c.id === 'sell_route'));
+  assert.ok(verifyVerdict(b, key));
+});
+
+test("a flag is never raised from the caller's trade size or own quote", async () => {
+  for (const request of [{ mint: MINT, amountUsd: 5000 }, { mint: MINT, quoteOutAmount: '1000' }]) {
+    const store = new FlagStore(null);
+    const check = createChecker(key, async (_m, amountUsd, agentOutAmount) => evidence({ amountUsd, agentOutAmount }), () => NOW, store);
+    assert.equal((await check(request)).verdict, 'DECLINE');
+    assert.deepEqual(store.events, []);
+  }
+});
+
+test('the small-quote check flags an overpriced token, short-lived', async () => {
+  const n = setup(() => evidence({ quoteSmall: ok({ inAmount: '1000000', outAmount: '700000' }) }));
+  await n.check({ mint: MINT });
+  const [flag] = n.store.active(n.now());
+  assert.equal(flag.type, 'quote_above_market');
+  n.wait(11 * 60_000);
+  assert.deepEqual(n.store.active(n.now()), []);
+  assert.equal(n.store.events.length, 1, 'expired flags stay in history');
+});
+
+test('verified issuer: active authority is informational, matched by address', () => {
+  const info = ok({ ...evidence().info.data, mint_authority: 'yes', symbol: 'USDC' });
+  assert.equal(evaluate(evidence({ info }), NOW).checks.find(c => c.id === 'mint_authority')!.status, 'decline', 'symbol alone proves nothing');
+  const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+  const c = evaluate(evidence({ mint: usdc, info }), NOW).checks.find(c => c.id === 'mint_authority')!;
+  assert.equal(c.status, 'info');
+  assert.match(c.message, /issued by Circle/);
+});
+
+test('a re-check clears only on positive evidence, and history is kept', async () => {
+  const n = setup();
+  await n.check({ mint: MINT });
+  n.set(() => evidence({ sellQuote: fail(500, 'boom') }));
+  n.wait(61_000);
+  assert.equal((await n.check.recheck({ mint: MINT })).cleared.length, 0, 'an error clears nothing');
+  await assert.rejects(n.check.recheck({ mint: MINT }), /less than a minute/);
+  n.set(() => evidence());
+  n.wait(61_000);
+  assert.equal((await n.check.recheck({ mint: MINT })).cleared.length, 1);
+  assert.deepEqual(n.store.events.map(e => e.kind), ['flag', 'clear']);
+  assert.equal((await n.check({ mint: MINT })).verdict, 'APPROVE');
+});
+
+test('a pull flag is not cleared just because the hour has not passed', () => {
+  const store = new FlagStore(null);
+  store.raise({ mint: MINT, type: 'liquidity_pulled', detectedBy: 'scanner', young: false, checks: [{ id: 'liquidity_pull', status: 'decline', message: 'synthetic', value: 50, threshold: 20, source: 'synthetic', fetched_at: iso(0) }] }, NOW);
+  assert.equal(store.recheck(evaluate(evidence({ mint: MINT }), NOW), NOW + 60_000).cleared.length, 0);
+});
+
+test('batch hash changes if any stored record is altered or dropped', async () => {
+  const n = setup();
+  await n.check({ mint: MINT });
+  const batch = nextBatch(n.store.events, [])!;
+  assert.equal(batchHash(batch.prevHash, n.store.events), batch.hash);
+  assert.notEqual(batchHash(batch.prevHash, [{ ...n.store.events[0], mint: 'SomeOtherMint' }]), batch.hash);
+  assert.notEqual(batchHash(batch.prevHash, []), batch.hash);
+  assert.equal(nextBatch(n.store.events, [{ ...batch, signature: 's', anchoredAt: iso(0) }]), null);
+});
+
+test('flags survive a restart', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'so-')), 'flags.jsonl');
+  new FlagStore(path).raise({ mint: MINT, type: 'drained_pool', detectedBy: 'check', young: false, checks: [] }, NOW);
+  assert.equal(new FlagStore(path).active(NOW).length, 1);
+});
+
+test('scanner maths: recent net removal against the depth still held', () => {
+  const ev = (kind: string, usd: number, ago: number) => ({ attributes: { kind, volume_in_usd: String(usd), block_timestamp: iso(ago) } });
+  assert.equal(netRemoved([ev('remove', 500, 1000), ev('add', 200, 1000), ev('remove', 9999, 7_200_000)], NOW), 300);
+  assert.equal(pulledPct(50, 50), 50);
+  assert.equal(pulledPct(-5, 50), 0);
+});
+
+test('memo transaction: key file, signature and base58 round trip', () => {
+  const pair = generateKeyPairSync('ed25519'); // throwaway, in memory and a temp file only
+  const seed = pair.privateKey.export({ type: 'pkcs8', format: 'der' }).subarray(-32);
+  const pub = pair.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32);
+  const path = join(mkdtempSync(join(tmpdir(), 'so-')), 'k.json');
+  writeFileSync(path, JSON.stringify([...seed, ...pub]));
+  const { key: k, publicKey } = loadKeypair(path);
+  assert.ok(unbase58(base58(publicKey)).equals(publicKey));
+  const message = memoMessage(publicKey, base58(Buffer.alloc(32, 7)), 'hello');
+  assert.ok(verify(null, message, createPublicKey(k), signMessage(message, k)));
+});
+
+test('RECORDED data: a real quote above a fresh market price is declined and flagged short-lived', async () => {
+  const { recordedAt, evidence: e } = JSON.parse((await import('node:fs')).readFileSync(new URL('./fixtures/quote-high-recorded.json', import.meta.url), 'utf8'));
+  const at = Date.parse(recordedAt);
+  const v = evaluate(e, at);
+  assert.ok(v.reasons.includes('market_quote'), v.reasons.join());
+  const store = new FlagStore(null);
+  store.record({ ...v, requestHash: 'recorded' }, at);
+  const flag = store.active(at).find(f => f.type === 'quote_above_market')!;
+  assert.equal(Date.parse(flag.expiresAt!) - at, 10 * 60_000);
+});

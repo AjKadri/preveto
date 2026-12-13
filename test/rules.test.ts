@@ -11,7 +11,7 @@ const info = (patch: object) => ok({ ...evidence().info.data, ...patch });
 test('clean token is approved and every check is listed with a source', () => {
   const v = run();
   assert.equal(v.verdict, 'APPROVE', JSON.stringify(v.reasons));
-  assert.deepEqual(v.checks.map(c => c.id).sort(), ['anomalous_trades', 'depth_floor', 'freeze_authority', 'holder_concentration', 'honeypot', 'liquidity_pull', 'market_price', 'mint_authority', 'price_impact', 'quote_vs_market', 'sell_route', 'token_age', 'token_data', 'trade_vs_depth']);
+  assert.deepEqual(v.checks.map(c => c.id).sort(), ['anomalous_trades', 'depth_floor', 'freeze_authority', 'holder_concentration', 'honeypot', 'liquidity_pull', 'market_price', 'market_quote', 'mint_authority', 'price_impact', 'quote_vs_market', 'sell_route', 'token_age', 'token_data', 'trade_vs_depth']);
   for (const c of v.checks) assert.ok(c.source && c.fetched_at, c.id);
 });
 

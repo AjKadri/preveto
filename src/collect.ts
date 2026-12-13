@@ -19,7 +19,9 @@ export async function collect(mint: string, amountUsd: number, agentOutAmount?: 
     jupiter(pay, mint, units(smallUsd)),
     jupiter(pay, mint, units(amountUsd)),
   ]);
-  const pools: Fetched = { ...page1, data: page1.ok ? [...page1.data, ...(page2.ok ? page2.data : [])] : page1.data };
+  const pools: Fetched = { ...page1, data: page1.ok && page2.ok ? [...page1.data, ...page2.data] : page1.data };
+  // A missing page could hide the deep pool, so both must answer.
+  pools.ok = page1.ok && page2.ok;
   const top = pools.ok ? trustedPools(pools.data, mint) : [];
 
   const trades: Record<string, Fetched> = {}, liquidity: Record<string, Fetched> = {};

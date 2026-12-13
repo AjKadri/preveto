@@ -1,5 +1,6 @@
 // Deterministic verdict rules. Pure: same evidence and time give the same answer.
 import { T } from './config.ts';
+import { issuerOf } from './issuers.ts';
 import { allPools, trustedPools } from './pools.ts';
 import type { Check, Evidence, Fetched, Status, Verdict } from './types.ts';
 
@@ -53,6 +54,7 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'service' | 'v
     const v = info?.[field];
     if (v === null || v === undefined) add(field, 'review', `${label} authority unknown`, null, 'no', e.info);
     else if (v === 'no') add(field, 'pass', `${label} authority disabled`, v, 'no', e.info);
+    else if (issuerOf(e.mint)) add(field, 'info', `${label} authority is active; informational because this mint address is verified as issued by ${issuerOf(e.mint)}`, v, 'no', e.info);
     else add(field, 'decline', `${label} authority is active`, v, 'no', e.info);
   }
 
@@ -110,6 +112,14 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'service' | 'v
     else if (diff < -T.maxUnderpricePct) add('quote_vs_market', 'review', message, round(diff, 1), -T.maxUnderpricePct, e.quote);
     else add('quote_vs_market', fresh ? 'pass' : 'review', fresh ? message : `${message}, but the market price is stale`, round(diff, 1), T.maxOverpayPct, e.quote);
   }
+
+  // The same comparison on the small quote: it does not depend on the caller's size or quote
+  if (market && small && decimals !== null && e.quoteSmall.ok) {
+    const smallUsd = Number(e.quoteSmall.data.inAmount) / 1e6;
+    const diff = round((smallUsd / (small / 10 ** decimals) / market.price - 1) * 100, 1);
+    const status = diff > T.maxOverpayPct && fresh ? 'decline' : fresh ? 'pass' : 'review';
+    add('market_quote', status, `a ${usd(smallUsd)} Jupiter quote is ${Math.abs(diff)}% ${diff >= 0 ? 'above' : 'below'} the market price${fresh ? '' : ' (market price stale)'}`, diff, T.maxOverpayPct, e.quoteSmall);
+  } else add('market_quote', 'review', 'cannot compare a small quote with a market price', null, T.maxOverpayPct, e.quoteSmall);
 
   // Can the token be sold back?
   const code = String(e.sellQuote?.data?.errorCode ?? '');

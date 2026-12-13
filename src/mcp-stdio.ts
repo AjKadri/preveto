@@ -2,8 +2,13 @@ import { createInterface } from 'node:readline';
 import { createChecker } from './check.ts';
 import { handleRpc } from './mcp.ts';
 import { loadKey } from './sign.ts';
+import type { SignedVerdict } from './types.ts';
 
-const check = createChecker(loadKey());
+// With SECOND_OPINION_URL set, checks go to the running service and share its network.
+const url = process.env.SECOND_OPINION_URL;
+const check: (input: unknown) => Promise<SignedVerdict> = url
+  ? async input => (await fetch(`${url}/check`, { method: 'POST', body: JSON.stringify(input) })).json() as Promise<SignedVerdict>
+  : createChecker(loadKey());
 for await (const line of createInterface({ input: process.stdin })) {
   if (!line.trim()) continue;
   let msg: unknown;

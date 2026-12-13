@@ -1,0 +1,98 @@
+// The shared network: an append-only log of typed flags. Each record is hashed, so history can be anchored.
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { canonical } from './sign.ts';
+import type { Check, Verdict } from './types.ts';
+
+export type FlagType = 'liquidity_pulled' | 'drained_pool' | 'cannot_sell' | 'active_authority' | 'quote_above_market';
+const MIN = 60_000, HOUR = 3_600_000;
+
+export interface FlagEvent {
+  seq: number; kind: 'flag' | 'clear'; id: string; mint: string; type: FlagType; at: string;
+  expiresAt?: string; detectedBy?: 'check' | 'scanner'; checks: Check[]; requestHash?: string; hash: string;
+}
+
+// Which decline checks become which flag. Anything that depends on the caller's trade size or quote is not here.
+const FLAGGED: Record<string, FlagType> = {
+  liquidity_pull: 'liquidity_pulled', depth_floor: 'drained_pool', sell_route: 'cannot_sell',
+  mint_authority: 'active_authority', freeze_authority: 'active_authority', market_quote: 'quote_above_market', honeypot: 'cannot_sell',
+};
+
+export function lifetime(type: FlagType, youngToken: boolean): number {
+  switch (type) {
+    case 'liquidity_pulled': return 24 * HOUR;
+    case 'drained_pool': return youngToken ? 30 * MIN : 24 * HOUR;
+    case 'cannot_sell': return youngToken ? 10 * MIN : 6 * HOUR;
+    case 'active_authority': return 7 * 24 * HOUR;
+    case 'quote_above_market': return 10 * MIN;
+  }
+}
+
+export const recordHash = ({ hash: _, ...record }: FlagEvent): string => createHash('sha256').update(canonical(record)).digest('hex');
+
+export class FlagStore {
+  events: FlagEvent[] = [];
+  private path: string | null;
+  constructor(path: string | null = 'data/flags.jsonl') {
+    this.path = path;
+    if (path && existsSync(path)) this.events = readFileSync(path, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+  }
+
+  private append(e: Omit<FlagEvent, 'seq' | 'hash'>): FlagEvent {
+    const record = JSON.parse(JSON.stringify({ ...e, seq: this.events.length + 1, hash: '' })) as FlagEvent;
+    record.hash = recordHash(record);
+    if (this.path) { mkdirSync(dirname(this.path), { recursive: true }); appendFileSync(this.path, JSON.stringify(record) + '\n'); }
+    this.events.push(record);
+    return record;
+  }
+
+  /** Flags that are neither expired nor cleared. */
+  active(now: number, mint?: string): FlagEvent[] {
+    const open = new Map<string, FlagEvent>();
+    for (const e of this.events) {
+      if (mint && e.mint !== mint) continue;
+      if (e.kind === 'flag') open.set(e.id, e); else open.delete(e.id);
+    }
+    return [...open.values()].filter(e => Date.parse(e.expiresAt!) > now);
+  }
+
+  /** One open flag per token and type. */
+  raise(f: { mint: string; type: FlagType; detectedBy: 'check' | 'scanner'; checks: Check[]; young: boolean; requestHash?: string }, now: number): FlagEvent {
+    const existing = this.active(now, f.mint).find(e => e.type === f.type);
+    if (existing) return existing;
+    return this.append({
+      kind: 'flag', id: `${f.type}:${f.mint}:${now}`, mint: f.mint, type: f.type, at: new Date(now).toISOString(),
+      expiresAt: new Date(now + lifetime(f.type, f.young)).toISOString(), detectedBy: f.detectedBy, checks: f.checks, requestHash: f.requestHash,
+    });
+  }
+
+  clear(flag: FlagEvent, checks: Check[], now: number): FlagEvent {
+    return this.append({ kind: 'clear', id: flag.id, mint: flag.mint, type: flag.type, at: new Date(now).toISOString(), checks });
+  }
+
+  /** Flags every persistent or short-lived fact a fresh verdict found. */
+  record(v: Pick<Verdict, 'mint' | 'checks' | 'requestHash'>, now: number): FlagEvent[] {
+    const byType = new Map<FlagType, Check[]>();
+    for (const c of v.checks) if (c.status === 'decline' && FLAGGED[c.id]) byType.set(FLAGGED[c.id], [...(byType.get(FLAGGED[c.id]) ?? []), c]);
+    const age = v.checks.find(c => c.id === 'token_age')?.value;
+    const young = typeof age !== 'number' || age < 24;
+    return [...byType].map(([type, checks]) => this.raise({ mint: v.mint, type, checks, young, detectedBy: 'check', requestHash: v.requestHash }, now));
+  }
+
+  /** A fresh verdict ends a flag only on positive evidence: the checks behind it now pass. */
+  recheck(v: Pick<Verdict, 'mint' | 'checks'>, now: number): { cleared: FlagEvent[]; kept: FlagEvent[] } {
+    const cleared: FlagEvent[] = [], kept: FlagEvent[] = [];
+    const status = (id: string) => v.checks.find(c => c.id === id)?.status;
+    for (const f of this.active(now, v.mint)) {
+      const need = f.checks.map(c => c.id);
+      if (f.type === 'liquidity_pulled') need.push('depth_floor');
+      const tooSoon = f.type === 'liquidity_pulled' && now - Date.parse(f.at) < HOUR;
+      const ok = !tooSoon && need.every(id => status(id) === 'pass' || (f.type === 'active_authority' && status(id) === 'info'));
+      if (ok) { this.clear(f, v.checks.filter(c => need.includes(c.id)), now); cleared.push(f); } else kept.push(f);
+    }
+    return { cleared, kept };
+  }
+}
+
+export const publicFlag = (f: FlagEvent) => ({ id: f.id, type: f.type, detectedBy: f.detectedBy!, flaggedAt: f.at, expiresAt: f.expiresAt!, recordHash: f.hash });

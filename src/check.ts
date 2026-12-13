@@ -3,6 +3,7 @@ import { ATTRIBUTION, DEFAULT_AMOUNT_USD, FRESHNESS_MS, SERVICE_NAME } from './c
 import { collect } from './collect.ts';
 import { evaluate } from './rules.ts';
 import { canonical, signVerdict } from './sign.ts';
+import { FlagStore, publicFlag, type FlagEvent } from './flags.ts';
 import type { SignedVerdict, Verdict } from './types.ts';
 
 export class BadRequest extends Error {}
@@ -16,13 +17,25 @@ export function parseRequest(body: any): CheckRequest {
   return { mint, amountUsd, quoteOutAmount };
 }
 
-export function createChecker(key: KeyObject, gather = collect, clock = Date.now) {
-  const recent = new Map<string, { at: number; result: Promise<SignedVerdict> }>();
+export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null)) {
+  const recent = new Map<string, { at: number; mint: string; result: Promise<SignedVerdict> }>();
 
-  async function run(req: CheckRequest, requestHash: string): Promise<SignedVerdict> {
+  /** Answer straight from the network: no upstream calls, the original evidence. */
+  function fromFlags(req: CheckRequest, requestHash: string, flags: FlagEvent[]): SignedVerdict {
+    const checks = flags.flatMap(f => f.checks);
+    return signVerdict({
+      service: SERVICE_NAME, version: 1, requestHash, attribution: ATTRIBUTION,
+      verdict: 'DECLINE', mint: req.mint, amountUsd: req.amountUsd, checkedAt: new Date(clock()).toISOString(),
+      established: { is: false, depthUsd: null, ageDays: null, dex: null, pool: null },
+      reasons: [...new Set(checks.map(c => c.id))], checks, network: { flags: flags.map(publicFlag) },
+    }, key);
+  }
+
+  async function run(req: CheckRequest, requestHash: string, record = true): Promise<SignedVerdict> {
     let body: Omit<Verdict, 'service' | 'version' | 'requestHash' | 'attribution'>;
     try {
       body = evaluate(await gather(req.mint, req.amountUsd, req.quoteOutAmount), clock());
+      if (record) store.record({ ...body, requestHash }, clock());
     } catch (err) {
       console.error('check failed:', (err as Error).message);
       body = {
@@ -36,16 +49,35 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
     return signVerdict({ service: SERVICE_NAME, version: 1, requestHash, attribution: ATTRIBUTION, ...body }, key);
   }
 
-  /** Same request within the freshness window returns the same stored verdict. */
-  return (input: unknown): Promise<SignedVerdict> => {
+  const rechecked = new Map<string, number>();
+
+  /** Fresh look that may end flags. At most once a minute per token. */
+  async function recheck(input: unknown) {
+    const { mint } = parseRequest(input);
+    const now = clock();
+    if (now - (rechecked.get(mint) ?? -Infinity) < 60_000) throw new BadRequest('this token was re-checked less than a minute ago');
+    rechecked.set(mint, now);
+    const verdict = await run({ mint, amountUsd: DEFAULT_AMOUNT_USD }, createHash('sha256').update(`recheck:${mint}:${now}`).digest('hex'), false);
+    const { cleared, kept } = store.recheck(verdict, clock());
+    store.record(verdict, clock());
+    for (const [k, v] of recent) if (v.mint === mint) recent.delete(k);
+    return { cleared: cleared.map(publicFlag), stillFlagged: store.active(clock(), mint).map(publicFlag), keptCount: kept.length, verdict };
+  }
+
+  /** Flags answer first. Otherwise the same request within the freshness window returns the same verdict. */
+  const check = (input: unknown): Promise<SignedVerdict> => {
     const req = parseRequest(input);
     const requestHash = createHash('sha256').update(canonical(req)).digest('hex');
     const now = clock();
+    const flags = store.active(now, req.mint);
+    if (flags.length) return Promise.resolve(fromFlags(req, requestHash, flags));
     for (const [k, v] of recent) if (now - v.at > FRESHNESS_MS) recent.delete(k);
     const hit = recent.get(requestHash);
     if (hit) return hit.result;
     const result = run(req, requestHash);
-    recent.set(requestHash, { at: now, result });
+    recent.set(requestHash, { at: now, mint: req.mint, result });
     return result;
   };
+
+  return Object.assign(check, { recheck, store });
 }
