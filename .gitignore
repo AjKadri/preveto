@@ -11,3 +11,5 @@ node_modules/
 NOTES-*.md
 data/anchor-wallet.json
 spike/
+DESIGN.md
+NOTES-coingecko.md
