@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+PLAN.md
+SPIKE.md
+HANDOFF*
+AGENTS.md
+data/
+node_modules/
+.DS_Store
