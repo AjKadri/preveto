@@ -27,6 +27,7 @@ export function evidence(patch: Partial<Evidence> = {}): Evidence {
     quoteSmall: ok({ inAmount: '1000000', outAmount: '1000000' }),
     quote: ok({ inAmount: '100000000', outAmount: '99500000' }),
     sellQuote: ok({ outAmount: '990000' }),
+    stakePool: ok(null),
     ...patch,
   };
 }

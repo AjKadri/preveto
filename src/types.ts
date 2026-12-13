@@ -14,6 +14,7 @@ export interface Evidence {
   quoteSmall: Fetched;
   quote: Fetched;
   sellQuote?: Fetched;
+  stakePool?: Fetched;       // only looked up when an authority is active
 }
 
 export type Status = 'pass' | 'decline' | 'review' | 'info' | 'not_available';

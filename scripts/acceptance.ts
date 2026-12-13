@@ -29,7 +29,7 @@ const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 const post = async (path: string, body: unknown) => (await fetch(base + path, { method: 'POST', body: JSON.stringify(body) })).json() as Promise<any>;
 
 const out = [];
-for (const c of [...cases, { name: 'USDC', mint: USDC, expect: ['APPROVE'], why: 'issuer-verified' }, { name: 'PSOL (not scored)', mint: 'pSo1f9nQXWgXibFtKf7NWYxb5enAM4qfP6UJSiXRQfL', expect: [] as string[], why: 'liquid staking token' }, { name: 'JitoSOL (not scored)', mint: 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn', expect: [] as string[], why: 'liquid staking token' }]) {
+for (const c of [...cases, { name: 'USDC', mint: USDC, expect: ['APPROVE'], why: 'issuer-verified' }, { name: 'PSOL', mint: 'pSo1f9nQXWgXibFtKf7NWYxb5enAM4qfP6UJSiXRQfL', expect: ['APPROVE'], why: 'liquid staking token' }, { name: 'JitoSOL', mint: 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn', expect: ['APPROVE'], why: 'liquid staking token' }]) {
   const t = performance.now();
   const v = await post('/check', { mint: c.mint });
   const ms = Math.round(performance.now() - t);

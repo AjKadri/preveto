@@ -1,6 +1,7 @@
 // Deterministic verdict rules. Pure: same evidence and time give the same answer.
 import { T } from './config.ts';
-import { issuerOf } from './issuers.ts';
+import { issuerNote } from './issuers.ts';
+import { STAKING_FALLBACK, type StakeControl } from './stakepool.ts';
 import { allPools, trustedPools } from './pools.ts';
 import type { Check, Evidence, Fetched, Status, Verdict } from './types.ts';
 
@@ -52,10 +53,18 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'service' | 'v
   else add('token_data', 'review', 'token data unavailable from CoinGecko', null, null, e.info);
   for (const [field, label] of [['mint_authority', 'Mint'], ['freeze_authority', 'Freeze']]) {
     const v = info?.[field];
-    if (v === null || v === undefined) add(field, 'review', `${label} authority unknown`, null, 'no', e.info);
-    else if (v === 'no') add(field, 'pass', `${label} authority disabled`, v, 'no', e.info);
-    else if (issuerOf(e.mint)) add(field, 'info', `${label} authority is active; informational because this mint address is verified as issued by ${issuerOf(e.mint)}`, v, 'no', e.info);
-    else add(field, 'decline', `${label} authority is active`, v, 'no', e.info);
+    if (v === null || v === undefined) { add(field, 'review', `${label} authority unknown`, null, 'no', e.info); continue; }
+    if (v === 'no') { add(field, 'pass', `${label} authority disabled`, v, 'no', e.info); continue; }
+    const active = `${label} authority is active`;
+    const stake: StakeControl | null = e.stakePool?.ok ? e.stakePool.data : null;
+    if (issuerNote(e.mint)) add(field, 'info', `${active}; informational: ${issuerNote(e.mint)}`, v, 'no', e.info);
+    else if (stake?.[field === 'mint_authority' ? 'mintAuthority' : 'freezeAuthority'])
+      add(field, 'info', `${active}; informational: it is held by the ${stake.programName} program for stake pool ${stake.pool}`, v, 'no', e.stakePool);
+    else if (STAKING_FALLBACK[e.mint]) add(field, 'info', `${active}; informational: liquid staking token of ${STAKING_FALLBACK[e.mint]}`, v, 'no', e.info);
+    else if (!e.stakePool?.ok) add(field, 'review', `${active}; could not check onchain who controls it`, v, 'no', e.stakePool ?? e.info);
+    else if (!e.pools.ok) add(field, 'review', `${active}; cannot tell whether the token is established`, v, 'no', e.pools);
+    else if (established) add(field, 'review', `${active} on an established token; confirm who controls it`, v, 'no', e.info);
+    else add(field, 'decline', active, v, 'no', e.info);
   }
 
   // Pool depth
@@ -126,7 +135,10 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'service' | 'v
   if (e.sellQuote?.ok && num(e.sellQuote.data?.outAmount) && small) {
     const back = (Number(e.sellQuote.data.outAmount) / Number(e.quoteSmall.data.inAmount)) * 100;
     add('sell_route', 'pass', `a small position can be sold straight back, returning ${round(back, 1)}%`, round(100 - back, 1), null, e.sellQuote);
-  } else if (/NOT_TRADABLE|NO_ROUTE|COULD_NOT_FIND_ANY_ROUTE/.test(code)) add('sell_route', 'decline', 'no route to sell back even a small position', code, null, e.sellQuote);
+  } else if (/NOT_TRADABLE|NO_ROUTE|COULD_NOT_FIND_ANY_ROUTE/.test(code)) {
+    const sold = deep?.sellers !== undefined && deep.traders ? `; ${deep.sellers.toLocaleString('en-US')} of ${deep.traders.toLocaleString('en-US')} traders in the main pool sold in the last 24h` : '';
+    add('sell_route', 'decline', `no route to sell back even a small position${sold}`, code, null, e.sellQuote);
+  }
   else add('sell_route', 'review', 'could not get a sell-back quote', code || null, null, e.sellQuote);
 
   const honeypot = info?.is_honeypot;

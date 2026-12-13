@@ -58,7 +58,8 @@ test('verified issuer: active authority is informational, matched by address', (
   const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
   const c = evaluate(evidence({ mint: usdc, info }), NOW).checks.find(c => c.id === 'mint_authority')!;
   assert.equal(c.status, 'info');
-  assert.match(c.message, /issued by Circle/);
+  assert.match(c.message, /known issuer: Circle/);
+  assert.doesNotMatch(c.message, /regulated/);
 });
 
 test('a re-check clears only on positive evidence, and history is kept', async () => {

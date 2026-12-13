@@ -8,7 +8,7 @@ const STABLES = [
   ['Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', 'Tether (USDT)', 'tether', 'tether.to/en/supported-protocols'],
   ['2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo', 'Paxos (PYUSD)', 'paypal-usd', 'CoinGecko platform listing; Paxos docs page not readable by us'],
 ];
-// Tokenized-asset issuers accepted as regulated. CoinGecko lists many more; only these are trusted.
+// Tokenized-asset issuers we accept as known. CoinGecko lists many more; only these are used.
 const ISSUERS = ['paxos-ecosystem', 'securitize-ecosystem', 'xstocks-ecosystem', 'ondo-tokenized-assets', 'backpack-securities-ecosystem'];
 
 const out: Record<string, { issuer: string; source: string }> = {};

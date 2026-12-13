@@ -1,6 +1,6 @@
 import { TRUSTED_QUOTES } from './config.ts';
 
-export interface Pool { address: string; dex: string; reserve: number; created: number | null; side: 'base' | 'quote'; other: string }
+export interface Pool { address: string; dex: string; reserve: number; created: number | null; side: 'base' | 'quote'; other: string; sellers?: number; traders?: number }
 
 const id = (p: any, k: string): string => String(p.relationships?.[k]?.data?.id ?? '').replace('solana_', '');
 
@@ -15,6 +15,8 @@ export function allPools(data: any[], mint: string): Pool[] {
       address: p.attributes.address, dex: id(p, 'dex'), reserve: Number.isFinite(reserve) ? reserve : 0,
       created: Number.isNaN(created) ? null : created,
       side: base === mint ? 'base' : 'quote', other: base === mint ? quote : base,
+      // Who sold the pool's base token; only meaningful when that is this token.
+      ...(base === mint ? { sellers: p.attributes.transactions?.h24?.sellers, traders: p.attributes.transactions?.h24?.unique_traders } : {}),
     }];
   });
 }

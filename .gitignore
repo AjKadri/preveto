@@ -9,3 +9,4 @@ data/
 node_modules/
 .DS_Store
 NOTES-*.md
+data/anchor-wallet.json

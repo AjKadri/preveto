@@ -35,7 +35,9 @@ export const transaction = (signature: Buffer, message: Buffer) => Buffer.concat
 
 /** Reads a Solana CLI keypair file: a JSON array of 64 bytes. */
 export function loadKeypair(path: string): { key: KeyObject; publicKey: Buffer } {
-  const bytes = Buffer.from(JSON.parse(readFileSync(path, 'utf8')));
+  let bytes: Buffer;
+  // Parse errors quote the input, which here is a private key, so they are replaced.
+  try { bytes = Buffer.from(JSON.parse(readFileSync(path, 'utf8'))); } catch { throw new Error('keypair file could not be read'); }
   if (bytes.length !== 64) throw new Error('keypair file must hold 64 bytes');
   const key = createPrivateKey({ key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), bytes.subarray(0, 32)]), format: 'der', type: 'pkcs8' });
   const publicKey = createPublicKey(key).export({ type: 'spki', format: 'der' }).subarray(-32);
