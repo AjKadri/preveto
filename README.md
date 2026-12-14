@@ -2,7 +2,19 @@
 
 A check an AI agent runs before it moves money on Solana. It answers **APPROVE**, **DECLINE** or **REVIEW**, with every reason grounded in data. A fresh check takes about a second; the answer is instant when the network already holds a flag.
 
+**Live: https://preveto.ajkadri.dev** · free to try, no wallet, no key. [Feed](https://preveto.ajkadri.dev/app/feed) · [Docs](https://preveto.ajkadri.dev/docs)
+
 [Powered by CoinGecko API](https://www.coingecko.com/en/api)
+
+![Landing page with a real decline and live network figures](docs/screenshots/home.png)
+
+| A decline, with every check, source and signature | The network feed |
+|---|---|
+| ![A signed DECLINE verdict with its checks](docs/screenshots/decline.png) | ![Live feed of liquidity pulls and other flags](docs/screenshots/feed.png) |
+
+![Batches of flag records written to Solana](docs/screenshots/solana.png)
+
+Screenshots taken from the live site on 14 December 2026.
 
 ## Setup
 Needs Node 24 or newer and a CoinGecko API key (Analyst plan). There are no packages to install.
