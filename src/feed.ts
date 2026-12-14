@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { readAnchors, type Anchor } from './anchor.ts';
 import { ATTRIBUTION } from './config.ts';
-import { recordHash, type FlagEvent } from './flags.ts';
+import { recordHash, shownChecks, type FlagEvent } from './flags.ts';
 import type { SignedVerdict } from './types.ts';
 
 const explorer = (signature: string) => `https://solscan.io/tx/${signature}`;
@@ -17,7 +17,7 @@ function describe(flag: FlagEvent, events: FlagEvent[], anchors: Anchor[], now: 
     seq: flag.seq, id: flag.id, mint: flag.mint, type: flag.type, detectedBy: flag.detectedBy,
     status: cleared ? 'cleared' : Date.parse(flag.expiresAt!) > now ? 'active' : 'expired',
     flaggedAt: flag.at, expiresAt: flag.expiresAt, clearedAt: cleared?.at ?? null,
-    checks: flag.checks, recordHash: flag.hash, anchor: anchorFor(flag.seq, anchors),
+    checks: shownChecks(flag), recordHash: flag.hash, anchor: anchorFor(flag.seq, anchors),
   };
 }
 

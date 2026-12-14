@@ -47,7 +47,7 @@ test('pages are served, nothing else on disk is, and stats count real checks', a
 
 test('pages carry real figures before any script runs, escaped and cached briefly', async () => {
   const store = new FlagStore(null);
-  store.raise({ mint: MINT, type: 'liquidity_pulled', detectedBy: 'scanner', young: false, trustedUsd: 1234, checks: [{ id: 'liquidity_pull', status: 'decline', message: '$1,234 <b>pulled</b> {{latest}}', value: 50, threshold: 20, source: 'x', fetched_at: null }] }, NOW);
+  store.raise({ mint: MINT, type: 'liquidity_pulled', detectedBy: 'scanner', young: false, trustedUsd: 1234, checks: [{ id: 'escape_probe', status: 'decline', message: '$1,234 <b>pulled</b> {{latest}}', value: 50, threshold: 20, source: 'x', fetched_at: null }] }, NOW);
   let now = NOW + 60_000;
   const render = createRenderer(() => store.events, () => ({ checks: 3, since: new Date(NOW).toISOString(), networkMedianMs: null }), () => now);
   const page = render('/', new URLSearchParams());

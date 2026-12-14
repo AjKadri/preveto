@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { TRUSTED_QUOTES, T } from './config.ts';
 import { trustedPools } from './pools.ts';
 import { coingecko } from './upstream.ts';
-import type { FlagStore } from './flags.ts';
+import { pullMessage, type FlagStore } from './flags.ts';
 import type { Check } from './types.ts';
 
 export const MIN_PULL_USD = 1_000;
@@ -69,8 +69,9 @@ export function startScanner(store: FlagStore, { callsPerMin = 15, maxPools = 10
     const held = trusted.length ? trusted.reduce((s, p) => s + p.reserve, 0) : w.reserve;
     const pct = Number(pulledPct(net, held).toFixed(1));
     if (pct <= T.maxPullPct) return;
-    const check: Check = { id: 'liquidity_pull', status: 'decline', message: `$${Math.round(net).toLocaleString('en-US')} of liquidity removed within an hour from pool ${w.pool}`, value: pct, threshold: T.maxPullPct, source, fetched_at };
-    store.raise({ mint: w.mint, type: 'liquidity_pulled', detectedBy: 'scanner', checks: [check], young: false, trustedUsd: netTrustedRemoved(events, now) }, now);
+    const trustedUsd = netTrustedRemoved(events, now);
+    const check: Check = { id: 'liquidity_pull', status: 'decline', message: pullMessage(trustedUsd, w.pool), value: pct, threshold: T.maxPullPct, source, fetched_at };
+    store.raise({ mint: w.mint, type: 'liquidity_pulled', detectedBy: 'scanner', checks: [check], young: false, trustedUsd }, now);
     stats.pullsFlagged++;
     console.log(`flagged ${w.name} ${w.mint}: ${check.message} (${pct}%)`);
   }

@@ -4,7 +4,7 @@ import { ATTRIBUTION, DEFAULT_AMOUNT_USD, FRESHNESS_MS, SERVICE_NAME } from './c
 import { collect } from './collect.ts';
 import { evaluate } from './rules.ts';
 import { canonical, signVerdict } from './sign.ts';
-import { FlagStore, publicFlag, type FlagEvent } from './flags.ts';
+import { FlagStore, publicFlag, shownChecks, type FlagEvent } from './flags.ts';
 import type { SignedVerdict, Verdict } from './types.ts';
 
 export class BadRequest extends Error {}
@@ -28,7 +28,7 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
 
   /** Answer straight from the network: no upstream calls, the original evidence. */
   function fromFlags(req: CheckRequest, requestHash: string, flags: FlagEvent[]): SignedVerdict {
-    const checks = flags.flatMap(f => f.checks);
+    const checks = flags.flatMap(shownChecks);
     return issue({
       service: SERVICE_NAME, version: 1, requestHash, attribution: ATTRIBUTION,
       verdict: 'DECLINE', mint: req.mint, amountUsd: req.amountUsd, checkedAt: new Date(clock()).toISOString(),

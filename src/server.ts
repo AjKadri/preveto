@@ -3,7 +3,7 @@ import { ATTRIBUTION, SERVICE_NAME } from './config.ts';
 import { BadRequest, createChecker } from './check.ts';
 import { handleRpc } from './mcp.ts';
 import { collect } from './collect.ts';
-import { FlagStore, publicFlag } from './flags.ts';
+import { FlagStore, publicFlag, shownChecks } from './flags.ts';
 import { anchorOnce, readAnchors } from './anchor.ts';
 import { startScanner } from './scanner.ts';
 import { feed, proof, related, scannerStats } from './feed.ts';
@@ -71,7 +71,7 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
       if (route === 'POST /verify') return send(res, 200, { valid: verifyVerdict(await readJson(req), key), attribution: ATTRIBUTION });
       if (route === 'GET /flags') {
         const { events } = check.store;
-        return send(res, 200, { active: check.store.active(Date.now()).map(f => ({ ...publicFlag(f), mint: f.mint, checks: f.checks })), totalRaised: events.filter(e => e.kind === 'flag').length, totalCleared: events.filter(e => e.kind === 'clear').length, attribution: ATTRIBUTION });
+        return send(res, 200, { active: check.store.active(Date.now()).map(f => ({ ...publicFlag(f), mint: f.mint, checks: shownChecks(f) })), totalRaised: events.filter(e => e.kind === 'flag').length, totalCleared: events.filter(e => e.kind === 'clear').length, attribution: ATTRIBUTION });
       }
       if (route === 'GET /anchors') return send(res, 200, { anchors: readAnchors() });
       if (route === 'POST /recheck') return send(res, 200, await check.recheck(await readJson(req)));
