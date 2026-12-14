@@ -38,3 +38,23 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+  # Outcome tracking: re-measures the demo agent's tokens at set times, then stops.
+  outcomes:
+    profiles: [outcomes]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: ["node", "scripts/outcomes.ts", "data/agent/${AGENT_LOG:-none}", "data/outcomes", "first=2026-12-14T00:00:00Z", "h12=2026-12-15T08:30:00Z", "h16=2026-12-15T12:00:00Z", "h24=2026-12-15T20:30:00Z"]
+    restart: on-failure
+    env_file: ../.env
+    environment:
+      SOLANA_KEYPAIR_PATH: ""
+    volumes:
+      - ../data/agent:/app/data/agent:ro
+      - ../data/outcomes:/app/data/outcomes
+    healthcheck:
+      disable: true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
