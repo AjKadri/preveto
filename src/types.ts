@@ -11,6 +11,7 @@ export interface Evidence {
   coinPrice?: Fetched;       // only for tokens CoinGecko lists
   trades: Record<string, Fetched>;
   liquidity: Record<string, Fetched>;
+  composition?: Fetched;     // both sides of each trusted pool, for judging pulls
   quoteSmall: Fetched;
   quote: Fetched;
   sellQuote?: Fetched;
@@ -32,6 +33,7 @@ export interface Check {
 export interface Verdict {
   service: string;
   version: 1;
+  id: string;
   verdict: 'APPROVE' | 'DECLINE' | 'REVIEW';
   requestHash: string;
   mint: string;

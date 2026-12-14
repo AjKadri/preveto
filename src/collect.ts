@@ -1,5 +1,6 @@
 import { USDC, USDT } from './config.ts';
 import { trustedPools } from './pools.ts';
+import { composition } from './pull.ts';
 import { issuerOf } from './issuers.ts';
 import { stakeControl } from './stakepool.ts';
 import { coingecko, jupiter } from './upstream.ts';
@@ -29,14 +30,15 @@ export async function collect(mint: string, amountUsd: number, agentOutAmount?: 
   const trades: Record<string, Fetched> = {}, liquidity: Record<string, Fetched> = {};
   const coin = info.ok ? info.data.coingecko_coin_id : null;
   const active = info.ok && [info.data.mint_authority, info.data.freeze_authority].some(v => v && v !== 'no');
-  const [coinPrice, sellQuote, stakePool] = await Promise.all([
+  const [coinPrice, sellQuote, stakePool, reserves] = await Promise.all([
     coin ? coingecko(`/simple/price?ids=${encodeURIComponent(coin)}&vs_currencies=usd&include_last_updated_at=true`, b => b) : undefined,
     // A $1 position: selling the full size before owning it can fail on a young bonding curve and prove nothing.
     quoteSmall.ok ? jupiter(mint, pay, quoteSmall.data.outAmount) : undefined,
     active && !issuerOf(mint) ? stakeControl(mint) : undefined,
+    top.length ? composition(top.map(p => p.address)) : undefined,
     ...top.slice(0, 2).map(async p => { trades[p.address] = await coingecko(`${net}/pools/${p.address}/trades?include_anomalous=true&per_page=100`, b => b?.data); }),
     ...top.slice(0, 3).map(async p => { liquidity[p.address] = await coingecko(`${net}/pools/${p.address}/liquidity_events?per_page=50`, b => b?.data); }),
   ]);
 
-  return { mint, amountUsd, agentOutAmount, info, pools, holders, coinPrice, trades, liquidity, quoteSmall, quote, sellQuote, stakePool };
+  return { mint, amountUsd, agentOutAmount, info, pools, holders, coinPrice, trades, liquidity, quoteSmall, quote, sellQuote, stakePool, composition: reserves };
 }

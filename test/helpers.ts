@@ -14,6 +14,15 @@ export const pool = (address: string, reserve: number, ageDays: number, other = 
   relationships: { base_token: { data: { id: `solana_${MINT}` } }, quote_token: { data: { id: `solana_${other}` } }, dex: { data: { id: 'pumpswap' } } },
 });
 
+/** Both sides of a pool: the SOL side holds `solUsd`; the token side can claim anything. */
+export const reserves = (address: string, solUsd: number, tokenUsd = solUsd) => ({
+  attributes: { address, quote_token_liquidity_usd: String(solUsd), base_token_liquidity_usd: String(tokenUsd) },
+  relationships: { base_token: { data: { id: `solana_${MINT}` } }, quote_token: { data: { id: `solana_${SOL}` } } },
+});
+/** A liquidity event moving `solUsd` of SOL, plus whatever the pool claims its own token was worth. */
+export const liquidity = (kind: string, solUsd: number, msAgo: number, claimedUsd = solUsd * 2) => ({
+  attributes: { kind, block_timestamp: iso(msAgo), volume_in_usd: String(claimedUsd), base_token_address: MINT, quote_token_address: SOL, quote_token_amount: String(solUsd / 50), quote_token_price_in_usd: '50' },
+});
 /** A clean, young-but-not-new token: $50k pool, 10 days old, market price $1, 6 decimals. */
 export function evidence(patch: Partial<Evidence> = {}): Evidence {
   return {
@@ -24,6 +33,7 @@ export function evidence(patch: Partial<Evidence> = {}): Evidence {
     coinPrice: ok({ synthetic: { usd: 1, last_updated_at: NOW / 1000 - 30 } }),
     trades: { P1: ok([{ attributes: { block_timestamp: iso(20_000), is_anomalous: false, to_token_address: MINT, price_to_in_usd: '1' } }]) },
     liquidity: { P1: ok([]) },
+    composition: ok([reserves('P1', 25_000)]),
     quoteSmall: ok({ inAmount: '1000000', outAmount: '1000000' }),
     quote: ok({ inAmount: '100000000', outAmount: '99500000' }),
     sellQuote: ok({ outAmount: '990000' }),

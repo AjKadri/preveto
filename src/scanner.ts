@@ -1,22 +1,11 @@
 // Watches liquidity events on the DEXes that publish them and turns real pulls into network flags.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { TRUSTED_QUOTES, T } from './config.ts';
+import { MIN_PULL_USD, composition, netTrustedRemoved, pulledPct, trustedHeld } from './pull.ts';
 import { trustedPools } from './pools.ts';
 import { coingecko } from './upstream.ts';
-import type { FlagStore } from './flags.ts';
+import { pullMessage, type FlagStore } from './flags.ts';
 import type { Check } from './types.ts';
-
-export const MIN_PULL_USD = 1_000;
-
-/** Net removal inside the pull window, from raw liquidity events. */
-export function netRemoved(events: any[], now: number): number {
-  return (events ?? []).reduce((sum, e) => {
-    const a = e.attributes;
-    if (Date.parse(a.block_timestamp) < now - T.pullWindowMin * 60_000) return sum;
-    return sum + (a.kind === 'remove' ? 1 : -1) * Number(a.volume_in_usd);
-  }, 0);
-}
-export const pulledPct = (net: number, stillHeld: number) => (net > 0 ? (net / (stillHeld + net)) * 100 : 0);
 
 interface Watched { pool: string; mint: string; name: string; reserve: number }
 
@@ -47,18 +36,20 @@ export function startScanner(store: FlagStore, { callsPerMin = 15, maxPools = 10
 
   async function confirm(w: Watched, events: any[], source: string, fetched_at: string) {
     const now = Date.now();
-    const net = netRemoved(events, now);
-    if (net < MIN_PULL_USD || pulledPct(net, w.reserve) <= T.maxPullPct) return;
+    const trustedUsd = netTrustedRemoved(events, now, w.mint);
+    if (trustedUsd < MIN_PULL_USD) return;
     if (store.active(now, w.mint).some(f => f.type === 'liquidity_pulled')) return;
     // A small pool drained does not matter if the token has deeper ones: judge against all trusted depth.
     const pools = await coingecko(`/onchain/networks/solana/tokens/${w.mint}/pools`, b => b?.data);
     if (!pools.ok && pools.status !== 404) { stats.errors++; return; }
-    const trusted = pools.ok ? trustedPools(pools.data, w.mint) : [];
-    const held = trusted.length ? trusted.reduce((s, p) => s + p.reserve, 0) : w.reserve;
-    const pct = Number(pulledPct(net, held).toFixed(1));
+    const others = (pools.ok ? trustedPools(pools.data, w.mint) : []).map(p => p.address).filter(a => a !== w.pool);
+    const reserves = await composition([w.pool, ...others]);
+    const held = reserves.ok ? trustedHeld(reserves.data, w.mint, others) : null;
+    if (held === null) { stats.errors++; return; }
+    const pct = Number(pulledPct(trustedUsd, held).toFixed(1));
     if (pct <= T.maxPullPct) return;
-    const check: Check = { id: 'liquidity_pull', status: 'decline', message: `$${Math.round(net).toLocaleString('en-US')} of liquidity removed in the last ${T.pullWindowMin} minutes from pool ${w.pool}`, value: pct, threshold: T.maxPullPct, source, fetched_at };
-    store.raise({ mint: w.mint, type: 'liquidity_pulled', detectedBy: 'scanner', checks: [check], young: false }, now);
+    const check: Check = { id: 'liquidity_pull', status: 'decline', message: pullMessage(trustedUsd, w.pool), value: pct, threshold: T.maxPullPct, source, fetched_at };
+    store.raise({ mint: w.mint, type: 'liquidity_pulled', detectedBy: 'scanner', checks: [check], young: false, trustedUsd }, now);
     stats.pullsFlagged++;
     console.log(`flagged ${w.name} ${w.mint}: ${check.message} (${pct}%)`);
   }

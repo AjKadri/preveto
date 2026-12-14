@@ -3,6 +3,7 @@ import { T } from './config.ts';
 import { issuerNote } from './issuers.ts';
 import { STAKING_FALLBACK, type StakeControl } from './stakepool.ts';
 import { allPools, trustedPools } from './pools.ts';
+import { netTrustedRemoved, pulledPct, trustedHeld } from './pull.ts';
 import type { Check, Evidence, Fetched, Status, Verdict } from './types.ts';
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -35,7 +36,7 @@ export function marketPrice(e: Evidence): { price: number; at: number; basis: st
   return best;
 }
 
-export function evaluate(e: Evidence, now: number): Omit<Verdict, 'service' | 'version' | 'requestHash' | 'attribution'> {
+export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution'> {
   const checks: Check[] = [];
   const add = (id: string, status: Status, message: string, value: Check['value'], threshold: Check['threshold'], f?: Fetched) =>
     checks.push({ id, status, message, value, threshold, source: f?.source ?? null, fetched_at: f?.fetched_at ?? null });
@@ -80,16 +81,14 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'service' | 'v
   // Liquidity pulls
   const events = Object.entries(e.liquidity);
   const tracked = events.filter(([, f]) => f.ok);
-  let removed = 0, added = 0;
-  for (const [, f] of tracked) for (const x of f.data ?? []) {
-    if (Date.parse(x.attributes.block_timestamp) < now - T.pullWindowMin * 60_000) continue;
-    if (x.attributes.kind === 'remove') removed += Number(x.attributes.volume_in_usd); else added += Number(x.attributes.volume_in_usd);
-  }
-  const held = tracked.reduce((s, [a]) => s + (every.find(p => p.address === a)?.reserve ?? 0), 0);
-  const net = removed - added;
-  const pulled = net > 0 ? (net / (held + net)) * 100 : 0;
+  const net = tracked.reduce((s, [, f]) => s + netTrustedRemoved(f.data, now, e.mint), 0);
+  // Measured against the SOL and stablecoins still held by every trusted pool, not by the token's own pricing.
+  const others = pools.map(p => p.address).filter(a => !tracked.some(([t]) => t === a));
+  const held = net > 0 && e.composition?.ok ? trustedHeld(e.composition.data, e.mint, others) : null;
+  const pulled = held === null ? 0 : pulledPct(net, held);
   const main = deep ? e.liquidity[deep.address] : undefined;
-  if (pulled > T.maxPullPct) add('liquidity_pull', 'decline', `${usd(net)} of liquidity removed in the last ${T.pullWindowMin} minutes`, round(pulled, 1), T.maxPullPct, tracked[0][1]);
+  if (net > 0 && held === null) add('liquidity_pull', 'review', 'liquidity was removed, but the pools’ SOL and stablecoin reserves could not be read', null, T.maxPullPct, e.composition);
+  else if (pulled > T.maxPullPct) add('liquidity_pull', 'decline', `${usd(net)} in SOL and stablecoins removed in the last ${T.pullWindowMin} minutes`, round(pulled, 1), T.maxPullPct, tracked[0][1]);
   else if (main?.ok) add('liquidity_pull', 'pass', `no large removal in the last ${T.pullWindowMin} minutes`, round(pulled, 1), T.maxPullPct, main);
   else if (main && UNTRACKED.test(String(main.data?.error ?? ''))) {
     if (established) add('liquidity_pull', 'not_available', `liquidity events not available on ${deep.dex}; ${cover}`, null, T.maxPullPct, main);

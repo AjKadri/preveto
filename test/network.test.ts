@@ -5,9 +5,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createChecker } from '../src/check.ts';
-import { FlagStore } from '../src/flags.ts';
+import { FlagStore, recordHash, shownChecks } from '../src/flags.ts';
+import { feed } from '../src/feed.ts';
 import { batchHash, nextBatch } from '../src/anchor.ts';
-import { netRemoved, pulledPct } from '../src/scanner.ts';
+import { netTrustedRemoved, pulledPct } from '../src/pull.ts';
 import { verifyVerdict } from '../src/sign.ts';
 import { base58, loadKeypair, memoMessage, signMessage, unbase58 } from '../src/solana.ts';
 import { evaluate } from '../src/rules.ts';
@@ -82,6 +83,15 @@ test('a pull flag is not cleared just because the hour has not passed', () => {
   assert.equal(store.recheck(evaluate(evidence({ mint: MINT }), NOW), NOW + 60_000).cleared.length, 0);
 });
 
+test('a pull is described by the SOL and stablecoins that left, never by the pool’s own price', () => {
+  const store = new FlagStore(null);
+  const flag = store.raise({ mint: MINT, type: 'liquidity_pulled', detectedBy: 'scanner', young: false, trustedUsd: 12_203.4, checks: [{ id: 'liquidity_pull', status: 'decline', message: '$453,019,524 of liquidity removed within an hour from pool Pool111', value: 100, threshold: 20, source: 'synthetic', fetched_at: null }] }, NOW);
+  assert.equal(shownChecks(flag)[0].message, '$12,203 in SOL and stablecoins removed within an hour from pool Pool111');
+  assert.equal(recordHash(flag), flag.hash, 'the stored record is untouched');
+  assert.doesNotMatch(feed(store.events, {}, NOW, []).items[0].checks[0].message, /453/);
+  assert.equal(shownChecks({ ...flag, trustedUsd: undefined })[0].message, 'Liquidity removed within an hour from pool Pool111');
+});
+
 test('batch hash changes if any stored record is altered or dropped', async () => {
   const n = setup();
   await n.check({ mint: MINT });
@@ -99,10 +109,12 @@ test('flags survive a restart', () => {
 });
 
 test('scanner maths: recent net removal against the depth still held', () => {
-  const ev = (kind: string, usd: number, ago: number) => ({ attributes: { kind, volume_in_usd: String(usd), block_timestamp: iso(ago) } });
-  assert.equal(netRemoved([ev('remove', 500, 1000), ev('add', 200, 1000), ev('remove', 9999, 7_200_000)], NOW), 300);
   assert.equal(pulledPct(50, 50), 50);
   assert.equal(pulledPct(-5, 50), 0);
+  const sided = { attributes: { kind: 'remove', block_timestamp: iso(1000), volume_in_usd: '1000000', base_token_address: 'Junk', quote_token_address: 'So11111111111111111111111111111111111111112', quote_token_amount: '10', quote_token_price_in_usd: '50' } };
+  assert.equal(netTrustedRemoved([sided], NOW), 500, 'only the SOL side counts');
+  const move = (kind: string, ago: number) => ({ attributes: { ...sided.attributes, kind, block_timestamp: iso(ago) } });
+  assert.equal(netTrustedRemoved([move('remove', 1000), move('remove', 1000), move('add', 1000), move('remove', 7_200_000)], NOW), 500, 'net of what was put back, inside the hour');
 });
 
 test('memo transaction: key file, signature and base58 round trip', () => {
