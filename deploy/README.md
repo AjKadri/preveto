@@ -8,7 +8,7 @@ For an Ubuntu server with Docker and Caddy. Nothing here touches other services.
 - **Stop the copy running on your own machine first.** Two running copies would write two separate flag histories to Solana.
 
 ## 1. Code and settings (on the server)
-    git clone -b m3-backend https://github.com/AjKadri/preveto.git && cd preveto   # drop -b once merged
+    git clone -b m3-ui https://github.com/AjKadri/preveto.git && cd preveto   # drop -b once merged
     cp .env.example .env && chmod 600 .env
 Edit `.env`: set `COINGECKO_API_KEY`, and `SOLANA_KEYPAIR_PATH=data/anchor-wallet.json`.
 
@@ -29,8 +29,8 @@ Then on the server. Check the history arrived before handing the folder to the c
 
 ## 3. Run
     docker compose -f deploy/docker-compose.yml up -d --build
-    curl -s http://127.0.0.1:8787/health
-    curl -s 'http://127.0.0.1:8787/api/feed?limit=3'      # earlier catches must be listed
+    curl -s http://localhost:8787/health
+    curl -s 'http://localhost:8787/api/feed?limit=3'      # earlier catches must be listed
     docker compose -f deploy/docker-compose.yml exec preveto node scripts/verify-anchors.ts
 
 ## 4. Caddy

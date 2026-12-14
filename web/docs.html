@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preveto docs</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body class="app-page">
+<nav><div class="wrap">
+  <a class="brand" href="/">Preveto</a>
+  <div class="links"><a href="/app">Check</a><a href="/app/feed">Feed</a><a href="/app/verify">Verify</a><a href="/docs" aria-current="page">Docs</a></div>
+  <a class="btn small" href="/app">Try a check</a>
+</div></nav>
+<main class="app"><div class="wrap docs">
+  <p class="eyebrow">Docs</p>
+  <h1>Check before your agent signs</h1>
+
+  <h2>Quick start</h2>
+  <p>Add the MCP server to Claude Code:</p>
+  <pre>claude mcp add --transport http preveto {{PUBLIC_URL}}/mcp</pre>
+  <p>The tool is <code>preveto_check_trade</code>. Or call it over HTTP:</p>
+  <pre>curl -s {{PUBLIC_URL}}/check \
+  -d '{"mint":"JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN","amountUsd":100}'</pre>
+  <div class="scroll"><table>
+    <tr><th>Field</th><th>Meaning</th></tr>
+    <tr><td><code>mint</code></td><td>Required. The token you are about to buy.</td></tr>
+    <tr><td><code>amountUsd</code></td><td>Trade size in USD. Default 100.</td></tr>
+    <tr><td><code>quoteOutAmount</code></td><td>Optional. The output of your own quote, in token base units, as a string. It is compared with the market price instead of ours.</td></tr>
+  </table></div>
+
+  <h2>Verdicts, and what to do</h2>
+  <div class="scroll"><table>
+    <tr><th>Verdict</th><th>Meaning</th><th>Your agent should</th></tr>
+    <tr><td><span class="chip APPROVE">Approve</span></td><td>Every check passed, or is listed with why it does not apply.</td><td>Proceed with that token and that size. Check again if you wait more than 30 seconds.</td></tr>
+    <tr><td><span class="chip DECLINE">Decline</span></td><td>At least one check failed.</td><td>Do not sign. Keep the reasons and the verdict link.</td></tr>
+    <tr><td><span class="chip REVIEW">Review</span></td><td>Something could not be confirmed: data is missing or stale, or the token is too new.</td><td>Do not sign automatically. See below.</td></tr>
+  </table></div>
+  <h3>Acting on REVIEW</h3>
+  <ul>
+    <li>Treat it as "not approved". An agent acting on its own should skip the trade.</li>
+    <li>Read the checks whose <code>status</code> is <code>review</code>: each says what is missing.</li>
+    <li>Stale price or a failed lookup: try again after a minute, at most a few times.</li>
+    <li>Too new to judge: wait; a token needs a day of trading.</li>
+    <li>An active authority on an established token: a person should confirm who controls it.</li>
+    <li>No answer, an error or a rate limit is also REVIEW. Never read silence as approval.</li>
+  </ul>
+
+  <h2>Response</h2>
+  <pre>{
+  "id": "Xq3v9KpL2mNa",
+  "service": "Preveto",
+  "version": 1,
+  "verdict": "APPROVE" | "DECLINE" | "REVIEW",
+  "mint": "…", "amountUsd": 100,
+  "checkedAt": "2026-12-14T08:00:00.000Z",
+  "requestHash": "…",
+  "established": { "is": true, "depthUsd": 1200000, "ageDays": 900, "dex": "…", "pool": "…" },
+  "reasons": ["sell_route"],
+  "checks": [{
+    "id": "sell_route",
+    "status": "pass" | "decline" | "review" | "info" | "not_available",
+    "message": "…", "value": "…", "threshold": "…",
+    "source": "…", "fetched_at": "…"
+  }],
+  "network": { "flags": [{ "id": "…", "type": "…", "detectedBy": "check" | "scanner",
+                          "flaggedAt": "…", "expiresAt": "…", "recordHash": "…" }] },
+  "attribution": { "text": "Powered by CoinGecko API", "url": "https://www.coingecko.com/en/api" },
+  "signature": { "alg": "ed25519", "publicKey": "…", "value": "…" }
+}</pre>
+  <p><code>network</code> appears only when the answer came from a shared flag. The signature covers every field except itself. Each verdict has a page at <code>{{PUBLIC_URL}}/app/v/&lt;id&gt;</code>; anyone with the link can read it.</p>
+
+  <h2>Other calls</h2>
+  <div class="scroll"><table>
+    <tr><th>Call</th><th>Does</th></tr>
+    <tr><td><code>POST /recheck</code> <code>{"mint"}</code></td><td>Looks again and ends flags that no longer hold.</td></tr>
+    <tr><td><code>POST /api/verify</code> (a verdict)</td><td>Says whether the signature is ours.</td></tr>
+    <tr><td><code>GET /api/verdicts/&lt;id&gt;</code></td><td>A stored verdict and its flag records.</td></tr>
+    <tr><td><code>GET /api/feed</code></td><td>Flags raised, cleared and expired.</td></tr>
+    <tr><td><code>GET /api/records/&lt;n&gt;</code></td><td>One record and what is needed to recompute its fingerprint on Solana.</td></tr>
+    <tr><td><code>GET /pubkey</code></td><td>The signing key.</td></tr>
+  </table></div>
+
+  <h2>Limits</h2>
+  <ul>
+    <li>30 requests a minute per caller, and 5,000 checks a day across everyone. Over that you get HTTP 429.</li>
+    <li>Trade size from 1 to 10,000,000 USD. Request body up to 64 KB.</li>
+    <li>The same request within 30 seconds returns the same verdict.</li>
+    <li>One re-check per token per minute.</li>
+    <li>Rules catch known patterns, not every bad trade. An approval is not financial advice.</li>
+  </ul>
+
+  <h2>Attribution</h2>
+  <p>Verdicts use CoinGecko data. If you show a verdict or any of its figures to people, show <a href="https://www.coingecko.com/en/api" rel="noopener">Powered by CoinGecko API</a> with it.</p>
+</div></main>
+<footer><div class="wrap">
+  <a class="attr" href="https://www.coingecko.com/en/api" rel="noopener">Powered by CoinGecko API</a>
+  <span><a href="https://github.com/AjKadri/preveto" rel="noopener">GitHub</a></span>
+  <span>Preveto gives checks, not financial advice. It never holds funds or trades for you.</span>
+</div></footer>
+</body>
+</html>

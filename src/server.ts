@@ -6,7 +6,8 @@ import { collect } from './collect.ts';
 import { FlagStore, publicFlag } from './flags.ts';
 import { anchorOnce, readAnchors } from './anchor.ts';
 import { startScanner } from './scanner.ts';
-import { feed, proof } from './feed.ts';
+import { feed, proof, related, scannerStats } from './feed.ts';
+import { createVerdictStore } from './verdicts.ts';
 import { createLimiter } from './limit.ts';
 import { createStats } from './stats.ts';
 import { serveStatic } from './static.ts';
@@ -53,7 +54,15 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
         return send(res, 200, { signatureValid, publicKey: publicKeyOf(key), flags, attribution: ATTRIBUTION });
       }
       if (req.method === 'GET' && serveStatic(url.pathname, res)) return;
-      if (route === 'GET /api/stats') return send(res, 200, { ...networkStats(check.store.events, Date.now()), ...stats.summary(), attribution: ATTRIBUTION });
+      if (route === 'GET /api/stats') return send(res, 200, { ...networkStats(check.store.events, Date.now()), ...stats.summary(), scanner: scannerStats(), attribution: ATTRIBUTION });
+      const kept = route.match(/^GET \/api\/verdicts\/([A-Za-z0-9_-]{8,32})$/);
+      if (kept) {
+        const verdict = check.verdicts.get(kept[1]);
+        if (!verdict) return send(res, 404, { error: 'no verdict with that id' });
+        return send(res, 200, { verdict, signatureValid: verifyVerdict(verdict, key), publicKey: publicKeyOf(key), records: related(verdict, check.store.events), attribution: ATTRIBUTION });
+      }
+      // MCP clients may probe for a stream; this server only answers POSTs.
+      if (route === 'GET /mcp') return send(res, 405, { error: 'use POST' });
       if (route === 'GET /health') return send(res, 200, { ok: true, service: SERVICE_NAME });
       if (route === 'GET /pubkey') return send(res, 200, { alg: 'ed25519', publicKey: publicKeyOf(key) });
       if (route === 'POST /check') return send(res, 200, await check(await readJson(req)));
@@ -82,7 +91,7 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
 if (import.meta.main) {
   const port = Number(process.env.PORT || 8787);
   const stats = createStats();
-  const key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore(), stats.record);
+  const key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore(), stats.record, createVerdictStore('data/verdicts'));
   const host = process.env.HOST || '127.0.0.1';
   createApp(key, check, undefined, stats).listen(port, host, () => console.log(`${SERVICE_NAME} on http://${host}:${port}`));
   if (process.env.SCANNER === '1') startScanner(check.store, { callsPerMin: Number(process.env.SCAN_CALLS_PER_MIN || 15) });

@@ -69,7 +69,7 @@ export function startScanner(store: FlagStore, { callsPerMin = 15, maxPools = 10
     const held = trusted.length ? trusted.reduce((s, p) => s + p.reserve, 0) : w.reserve;
     const pct = Number(pulledPct(net, held).toFixed(1));
     if (pct <= T.maxPullPct) return;
-    const check: Check = { id: 'liquidity_pull', status: 'decline', message: `$${Math.round(net).toLocaleString('en-US')} of liquidity removed in the last ${T.pullWindowMin} minutes from pool ${w.pool}`, value: pct, threshold: T.maxPullPct, source, fetched_at };
+    const check: Check = { id: 'liquidity_pull', status: 'decline', message: `$${Math.round(net).toLocaleString('en-US')} of liquidity removed within an hour from pool ${w.pool}`, value: pct, threshold: T.maxPullPct, source, fetched_at };
     store.raise({ mint: w.mint, type: 'liquidity_pulled', detectedBy: 'scanner', checks: [check], young: false, trustedUsd: netTrustedRemoved(events, now) }, now);
     stats.pullsFlagged++;
     console.log(`flagged ${w.name} ${w.mint}: ${check.message} (${pct}%)`);

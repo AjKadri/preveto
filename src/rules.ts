@@ -35,7 +35,7 @@ export function marketPrice(e: Evidence): { price: number; at: number; basis: st
   return best;
 }
 
-export function evaluate(e: Evidence, now: number): Omit<Verdict, 'service' | 'version' | 'requestHash' | 'attribution'> {
+export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution'> {
   const checks: Check[] = [];
   const add = (id: string, status: Status, message: string, value: Check['value'], threshold: Check['threshold'], f?: Fetched) =>
     checks.push({ id, status, message, value, threshold, source: f?.source ?? null, fetched_at: f?.fetched_at ?? null });

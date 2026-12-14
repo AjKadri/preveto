@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { readAnchors, type Anchor } from './anchor.ts';
 import { ATTRIBUTION } from './config.ts';
 import { recordHash, type FlagEvent } from './flags.ts';
+import type { SignedVerdict } from './types.ts';
 
 const explorer = (signature: string) => `https://solscan.io/tx/${signature}`;
 const anchorFor = (seq: number, anchors: Anchor[]) => {
@@ -49,6 +50,16 @@ export function feed(events: FlagEvent[], query: { limit?: number; before?: numb
     totals: { flags: all.length, byStatus: count('status'), byType: count('type'), byDetector: count('detectedBy'), anchoredBatches: anchors.length },
     scanner: scannerStats(), attribution: ATTRIBUTION,
   };
+}
+
+/** A stored verdict with what can be said about it now: the signature, and the flag records on Solana. */
+export function related(v: SignedVerdict, events: FlagEvent[], anchors = readAnchors()) {
+  const at = Date.parse(v.checkedAt);
+  const hashes = new Set((v.network?.flags ?? []).map(f => f.recordHash));
+  const flags = events.filter(e => e.kind === 'flag' && (hashes.size ? hashes.has(e.hash)
+    // A fresh decline raises its flags moments after it is signed, or meets ones already open.
+    : v.verdict === 'DECLINE' && e.mint === v.mint && Date.parse(e.at) <= at + 5_000 && Date.parse(e.expiresAt!) > at));
+  return flags.map(e => ({ seq: e.seq, type: e.type, flaggedAt: e.at, anchor: anchorFor(e.seq, anchors) }));
 }
 
 /** Everything needed to recompute the batch hash that was written to Solana. */

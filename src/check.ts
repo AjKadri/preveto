@@ -1,4 +1,5 @@
-import { createHash, type KeyObject } from 'node:crypto';
+import { createHash, randomBytes, type KeyObject } from 'node:crypto';
+import { createVerdictStore } from './verdicts.ts';
 import { ATTRIBUTION, DEFAULT_AMOUNT_USD, FRESHNESS_MS, SERVICE_NAME } from './config.ts';
 import { collect } from './collect.ts';
 import { evaluate } from './rules.ts';
@@ -17,22 +18,27 @@ export function parseRequest(body: any): CheckRequest {
   return { mint, amountUsd, quoteOutAmount };
 }
 
-export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null), onServed: (fromNetwork: boolean, ms: number) => void = () => {}) {
+export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null), onServed: (fromNetwork: boolean, ms: number) => void = () => {}, verdicts = createVerdictStore()) {
+  const issue = (body: Omit<Verdict, 'id'>): SignedVerdict => {
+    const signed = signVerdict({ ...body, id: randomBytes(9).toString('base64url') }, key);
+    verdicts.save(signed);
+    return signed;
+  };
   const recent = new Map<string, { at: number; mint: string; result: Promise<SignedVerdict> }>();
 
   /** Answer straight from the network: no upstream calls, the original evidence. */
   function fromFlags(req: CheckRequest, requestHash: string, flags: FlagEvent[]): SignedVerdict {
     const checks = flags.flatMap(f => f.checks);
-    return signVerdict({
+    return issue({
       service: SERVICE_NAME, version: 1, requestHash, attribution: ATTRIBUTION,
       verdict: 'DECLINE', mint: req.mint, amountUsd: req.amountUsd, checkedAt: new Date(clock()).toISOString(),
       established: { is: false, depthUsd: null, ageDays: null, dex: null, pool: null },
       reasons: [...new Set(checks.map(c => c.id))], checks, network: { flags: flags.map(publicFlag) },
-    }, key);
+    });
   }
 
   async function run(req: CheckRequest, requestHash: string, record = true): Promise<SignedVerdict> {
-    let body: Omit<Verdict, 'service' | 'version' | 'requestHash' | 'attribution'>;
+    let body: Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution'>;
     try {
       body = evaluate(await gather(req.mint, req.amountUsd, req.quoteOutAmount), clock());
       if (record) store.record({ ...body, requestHash }, clock());
@@ -46,7 +52,7 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
       };
       recent.delete(requestHash);
     }
-    return signVerdict({ service: SERVICE_NAME, version: 1, requestHash, attribution: ATTRIBUTION, ...body }, key);
+    return issue({ service: SERVICE_NAME, version: 1, requestHash, attribution: ATTRIBUTION, ...body });
   }
 
   const rechecked = new Map<string, number>();
@@ -85,5 +91,5 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
     return result;
   };
 
-  return Object.assign(check, { recheck, store });
+  return Object.assign(check, { recheck, store, verdicts });
 }

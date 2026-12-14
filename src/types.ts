@@ -32,6 +32,7 @@ export interface Check {
 export interface Verdict {
   service: string;
   version: 1;
+  id: string;
   verdict: 'APPROVE' | 'DECLINE' | 'REVIEW';
   requestHash: string;
   mint: string;

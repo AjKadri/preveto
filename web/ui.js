@@ -34,6 +34,10 @@ export const CHECK_NAMES = {
 };
 export const TYPE_NAMES = { liquidity_pulled: 'Liquidity pulled', drained_pool: 'Drained pool', cannot_sell: 'Cannot sell back', active_authority: 'Active authority', quote_above_market: 'Quote above market' };
 
+export const SOURCE_NAMES = { check: 'agent', scanner: 'scanner' };
+// Stored messages were written at the time of the catch; these read correctly later.
+export const say = m => m.replace(/ in the last 60 minutes| within the last hour/, ' within an hour').replace(/ from pool \S+$/, '');
+
 export const chip = (value, cls = '') => h('span', { class: `chip ${value} ${cls}` }, value.replace('_', ' '));
 export const attribution = () => h('a', { class: 'attr', href: 'https://www.coingecko.com/en/api', rel: 'noopener', target: '_blank' }, 'Powered by CoinGecko API');
 export const ext = (href, text) => h('a', { href, rel: 'noopener', target: '_blank' }, text);
@@ -46,19 +50,9 @@ export function verdictCard(v, { note } = {}) {
   const top = problems.length ? problems.slice(0, 4) : key.map(id => v.checks.find(c => c.id === id)).filter(Boolean);
   return h('div', { class: 'panel' },
     h('div', { class: 'row' }, chip(v.verdict, 'big'), h('span', { class: 'mono' }, short(v.mint))),
-    h('ul', { class: 'reasons' }, top.map(c => h('li', {}, chip(c.status), h('span', {}, c.message)))),
-    h('div', { class: 'row' }, h('span', { class: 'mono muted' }, note ?? (v.network ? 'from the network, no new lookups' : 'fresh check')), attribution()));
-}
-
-export function feedItem(i) {
-  return h('div', { class: 'item' },
-    h('div', {}, chip(i.status)),
-    h('div', {},
-      h('p', {}, h('b', {}, TYPE_NAMES[i.type] ?? i.type), ' · ', ext(`https://solscan.io/token/${i.mint}`, short(i.mint))),
-      h('p', { class: 'muted' }, i.checks.map(c => c.message.replace(/ from pool \S+$/, '')).join('; '))),
-    h('div', { class: 'meta' },
-      h('div', {}, ago(i.flaggedAt)), h('div', {}, `by ${i.detectedBy}`),
-      h('div', {}, i.anchor ? ext(i.anchor.url, `batch ${i.anchor.batch} on Solana`) : 'not yet anchored')));
+    h('ul', { class: 'reasons' }, top.map(c => h('li', {}, chip(c.status), h('span', {}, v.network ? say(c.message) : c.message)))),
+    h('div', { class: 'row' }, h('span', { class: 'mono muted' }, note ?? (v.network ? 'from the network, no new lookups' : 'fresh check')), attribution()),
+    v.id && h('div', {}, h('a', { href: `/app/v/${v.id}` }, 'Permanent link to this verdict: every check, source and signature')));
 }
 
 export async function fill(el, load) {

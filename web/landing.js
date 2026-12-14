@@ -1,4 +1,5 @@
-import { $, h, api, fill, short, ago, day, ext, verdictCard, feedItem, checkForm, samples, attribution } from '/ui.js';
+import { liveFeed } from '/live.js';
+import { $, h, api, fill, short, ago, day, ext, verdictCard, checkForm, samples, say, SOURCE_NAMES } from '/ui.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const onceVisible = (el, fn) => new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); fn(); } }, { threshold: 0.15 }).observe(el);
@@ -44,19 +45,16 @@ const feed = api('/api/feed?limit=40');
 feed.then(async ({ items }) => {
   const pick = items.find(i => i.type === 'cannot_sell') ?? items[0];
   if (!pick) return $('#latest').replaceChildren(h('p', { class: 'mono muted' }, 'No declines recorded yet.'));
-  const v = { verdict: 'DECLINE', mint: pick.mint, checks: pick.checks };
-  $('#latest').replaceChildren(verdictCard(v, { note: `recorded ${ago(pick.flaggedAt)} by ${pick.detectedBy}` }));
+  const v = { verdict: 'DECLINE', mint: pick.mint, checks: pick.checks.map(c => ({ ...c, message: say(c.message) })) };
+  $('#latest').replaceChildren(verdictCard(v, { note: `recorded · caught ${ago(pick.flaggedAt)} by ${SOURCE_NAMES[pick.detectedBy]}` }));
   const pull = items.find(i => i.type === 'liquidity_pulled' && i.anchor);
   if (pull) $('#example').replaceChildren(h('div', { class: 'example' },
     h('p', { class: 'eyebrow' }, `Real catch · ${day(pull.flaggedAt)}`),
-    h('p', {}, pull.checks[0].message.replace(/ from pool \S+$/, '')),
+    h('p', {}, `${say(pull.checks[0].message)} · caught ${ago(pull.flaggedAt)}`),
     h('p', { class: 'mono' }, ext(`https://solscan.io/token/${pull.mint}`, `token ${short(pull.mint)}`), ' · ', ext(pull.anchor.url, 'record on Solana'))));
 }).catch(err => $('#latest').replaceChildren(h('p', { class: 'mono muted' }, `Feed unavailable: ${err.message}`)));
 
-fill($('#feed'), async () => {
-  const { items } = await feed;
-  return items.length ? [...items.slice(0, 5).map(feedItem), attribution()] : h('p', { class: 'muted' }, 'No declines recorded yet.');
-});
+liveFeed({ list: $('#feed'), status: $('#status'), limit: 5 });
 
 fill($('#anchors'), async () => {
   const { anchors } = await api('/anchors');
@@ -89,13 +87,10 @@ api('/api/stats').then(s => {
   set('s-checks', s.checks, whole, `since ${day(s.since)}`);
 }).catch(() => {});
 
-checkForm($('#form'), $('#result'), (v, ms) => [verdictCard(v, { note: `${v.network ? 'from the network' : 'fresh check'} · ${ms} ms` }),
-  h('p', {}, h('a', { href: `/app?mint=${encodeURIComponent(v.mint)}&amount=${v.amountUsd}` }, 'See every check, source and signature'))]);
+checkForm($('#form'), $('#result'), (v, ms) => verdictCard(v, { note: `${v.network ? 'from the network' : 'fresh check'} · ${ms} ms` }));
 samples($('#samples'), $('#form'));
 
-// Code samples use this site's own address.
-$('#tab-mcp').textContent = JSON.stringify({ mcpServers: { preveto: { type: 'http', url: `${location.origin}/mcp` } } }, null, 2) + '\n\n# tool: preveto_check_trade';
-$('#tab-http').textContent = `curl -s ${location.origin}/check \\\n  -d '{"mint":"JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN","amountUsd":100}'`;
+$('#copy').addEventListener('click', e => navigator.clipboard.writeText($('#lead').textContent).then(() => (e.target.textContent = 'Copied')));
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('[data-tab]').forEach(o => { o.setAttribute('aria-selected', String(o === b)); $(`#tab-${o.dataset.tab}`).hidden = o !== b; });
 }));

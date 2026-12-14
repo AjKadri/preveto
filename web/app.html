@@ -12,7 +12,7 @@
 <body class="app-page">
 <nav><div class="wrap">
   <a class="brand" href="/">Preveto</a>
-  <div class="links"><a href="/app">Check</a><a href="/app/feed">Feed</a><a href="/app/verify">Verify</a></div>
+  <div class="links"><a href="/app">Check</a><a href="/app/feed">Feed</a><a href="/app/verify">Verify</a><a href="/docs">Docs</a></div>
   <a class="btn small" href="/#developers">Add to your agent</a>
 </div></nav>
 <main class="app"><div class="wrap">
@@ -32,14 +32,20 @@
       <label>Reason<select id="type"><option value="">All reasons</option></select></label>
       <label>Status<select id="status"><option value="">Any status</option><option value="active">Active</option><option value="cleared">Cleared</option><option value="expired">Expired</option></select></label>
     </div>
+    <div class="status mono" id="live"></div>
     <div class="list" id="feed"></div>
     <div><button class="btn ghost" id="more" hidden>Load more</button></div>
   </div>
+  <div id="view-one" class="stack" hidden>
+    <div><p class="eyebrow">Verdict</p><h1>A signed verdict</h1></div>
+    <div id="one" class="stack"></div>
+  </div>
   <div id="view-verify" class="stack" hidden>
-    <div><p class="eyebrow">Verify</p><h1>Verify a signed verdict</h1><p class="muted">Paste the whole verdict as JSON. It is checked against this service's signing key.</p></div>
-    <label>Signed verdict<textarea id="verdict" spellcheck="false" placeholder='{ "service": "Preveto", … }'></textarea></label>
+    <div><p class="eyebrow">Verify</p><h1>Verify a signed verdict</h1><p class="muted">Paste a verdict link, its ID, or the whole verdict as JSON.</p></div>
+    <label>Link, ID or signed verdict<textarea id="verdict" spellcheck="false" placeholder="{{PUBLIC_URL}}/app/v/…"></textarea></label>
     <div><button class="btn" id="verify">Verify</button></div>
     <div id="verified" class="stack" aria-live="polite"></div>
+    <div class="panel"><div><p class="eyebrow">Preveto's public key (ed25519, base64 DER)</p><p class="mono wrapany" id="pubkey">…</p></div></div>
   </div>
 </div></main>
 <footer><div class="wrap">

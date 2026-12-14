@@ -15,15 +15,27 @@ test('pages are served, nothing else on disk is, and stats count real checks', a
   t.after(() => server.close());
   await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  for (const path of ['/', '/app', '/app/feed', '/app/verify', '/styles.css', '/ui.js', '/landing.js', '/app.js']) {
+  for (const path of ['/', '/app', '/app/feed', '/app/verify', '/app/v/AbCdEf123456', '/docs', '/live.js', '/styles.css', '/ui.js', '/landing.js', '/app.js']) {
     const r = await fetch(base + path);
     assert.equal(r.status, 200, path);
     assert.ok(r.headers.get('content-security-policy'), path);
   }
   for (const path of ['/.env', '/src/server.ts', '/../package.json', '/%2e%2e/.env', '/data/verdict-key.pem']) assert.equal((await fetch(base + path)).status, 404, path);
   for (const page of ['/', '/app']) assert.match(await (await fetch(base + page)).text(), /Powered by CoinGecko API/);
+  for (const page of ['/', '/docs', '/app/verify']) {
+    const text = await (await fetch(base + page)).text();
+    assert.doesNotMatch(text, /127\.0\.0\.1|localhost|\{\{/, page);
+    assert.match(text, /https:\/\/preveto\.ajkadri\.dev/, page);
+  }
+  assert.equal((await fetch(`${base}/mcp`)).status, 405);
   const post = () => fetch(`${base}/check`, { method: 'POST', body: JSON.stringify({ mint: MINT }) });
-  await post(); await post();
+  const first: any = await (await post()).json();
+  await post();
+  const kept: any = await (await fetch(`${base}/api/verdicts/${first.id}`)).json();
+  assert.equal(kept.signatureValid, true);
+  assert.deepEqual(kept.verdict, first);
+  assert.equal(kept.records[0].type, 'cannot_sell');
+  assert.equal((await fetch(`${base}/api/verdicts/nothinghere123`)).status, 404);
   const s: any = await (await fetch(`${base}/api/stats`)).json();
   assert.equal(s.checks, 2);
   assert.equal(s.networkDeclines, 1);

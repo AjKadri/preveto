@@ -1,6 +1,8 @@
 export const SERVICE_NAME = 'Preveto'; // the one place the name is set
 /** Lower-case form for tool names and on-chain memos. */
 export const SERVICE_ID = SERVICE_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+/** Where the service is reached from outside. Shown in every code sample. */
+export const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://preveto.ajkadri.dev').replace(/\/$/, '');
 export const ATTRIBUTION = { text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com/en/api' };
 
 export const SOL = 'So11111111111111111111111111111111111111112';
