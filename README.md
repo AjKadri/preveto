@@ -37,6 +37,11 @@ Full docs: https://preveto.ajkadri.dev/docs
 | `GET /api/records/:n` | One record and what is needed to recompute its anchored hash |
 | `POST /api/verify` (a verdict) | Whether the signature is ours |
 
+## Demo agent (paper trading)
+`src/agent.ts` picks tokens from live trending, new and high-volume pools, quotes a $100 buy on Jupiter, asks Preveto, and records a paper buy only on a fresh, signed APPROVE. It holds no wallet and signs nothing.
+
+One unattended hour on 14 December 2026 ([full log](docs/agent-run-2026-12-14.jsonl)): 180 tokens considered, 8 paper buys, 172 refusals, each with its reasons (146 DECLINE, 26 REVIEW). Most candidates came from brand-new pools.
+
 ## How Coingecko API is used
 Token authorities, pool depth, trades, liquidity events and top holders come from the on-chain endpoints; a liquidity pull is judged only on the SOL and stablecoins that left, against the SOL and stablecoins the token's pools still hold (pool composition); reference prices from the coin price endpoint; known issuers from the RWA endpoints.
 
