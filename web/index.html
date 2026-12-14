@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preveto: veto bad trades before your agent signs</title>
-<meta name="description" content="Pre-trade checks for AI agents on Solana, grounded in live CoinGecko and Solana data.">
+<title>Preveto: catch bad trades before your agent signs</title>
+<meta name="description" content="Catch bad trades before your agent signs. When one agent hits a bad token or pool, every agent is warned.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Preveto">
-<meta property="og:title" content="Preveto: veto bad trades before your agent signs">
-<meta property="og:description" content="Pre-trade checks for AI agents on Solana, grounded in live CoinGecko and Solana data.">
+<meta property="og:title" content="Preveto: catch bad trades before your agent signs">
+<meta property="og:description" content="Catch bad trades before your agent signs. When one agent hits a bad token or pool, every agent is warned.">
 <meta property="og:url" content="{{PUBLIC_URL}}/">
 <meta property="og:image" content="{{PUBLIC_URL}}/og.png">
 <meta property="og:image:width" content="1200">
@@ -36,8 +36,8 @@
 <header class="wrap hero">
   <div>
     <p class="eyebrow">Pre-trade checks for AI agents on Solana</p>
-    <h1><span class="accent">Veto</span> bad trades before your agent signs.</h1>
-    <p class="lead">Preveto checks every trade against live CoinGecko and Solana data. When one agent gets caught, every agent is protected.</p>
+    <h1><span class="accent">Catch</span> bad trades before your agent signs.</h1>
+    <p class="lead">Preveto checks every trade against live CoinGecko and Solana data. When one agent hits a bad token or pool, every agent is warned.</p>
     <div class="actions"><a class="btn" href="#try">Try a check</a><a class="btn ghost" href="#developers">Add to your agent</a></div>
   </div>
   <div class="hero-art">
@@ -59,13 +59,13 @@
   <div class="steps">
     <div class="step"><p class="eyebrow">01 · Ask</p><h3>The agent sends its planned trade</h3><p>A token, a size and, if it has one, its own quote. Over MCP or a single HTTP call.</p></div>
     <div class="step"><p class="eyebrow">02 · Verdict</p><h3>Approve, decline or review</h3><p>Every reason carries its value, threshold, source and time. The verdict is signed. Missing data never approves.</p></div>
-    <div class="step"><p class="eyebrow">03 · Network</p><h3>One decline protects everyone</h3><p>A fact about a token becomes a shared flag, so the next agent is declined at once, with the same evidence.</p></div>
+    <div class="step"><p class="eyebrow">03 · Network</p><h3>One decline warns everyone</h3><p>A fact about a token becomes a shared flag, so the next agent gets a DECLINE at once, with the same evidence.</p></div>
   </div>
   <div class="network">
     <svg id="network" viewBox="0 0 440 440" role="img" aria-label="A flag spreading from one agent to the others"></svg>
     <div>
       <p class="eyebrow">The network</p>
-      <h2>Caught once. Refused everywhere.</h2>
+      <h2>Caught once. Flagged everywhere.</h2>
       <p class="lead">A scanner also watches pools for liquidity being pulled, so a flag can be waiting before any agent asks.</p>
       <div id="example">{{example}}</div>
     </div>
@@ -79,7 +79,7 @@
     <div class="card"><i class="icon i-sell"></i><h3>Can you sell it back?</h3><p>A small position is quoted straight back. No route out means no buy.</p><span class="source">Jupiter quote</span></div>
     <div class="card"><i class="icon i-pull"></i><h3>Liquidity pulled</h3><p>Large removals in the last hour, on the exchanges that publish them.</p><span class="source">CoinGecko liquidity events</span></div>
     <div class="card"><i class="icon i-price"></i><h3>Quote vs market price</h3><p>Paying well above a fresh market price is declined. A stale price means review.</p><span class="source">CoinGecko price · Jupiter</span></div>
-    <div class="card"><i class="icon i-size"></i><h3>Trade size vs pool depth</h3><p>A trade too big for the pool, or one that moves its price, is stopped.</p><span class="source">CoinGecko pools</span></div>
+    <div class="card"><i class="icon i-size"></i><h3>Trade size vs pool depth</h3><p>A trade too big for the pool, or one that moves its price, is flagged.</p><span class="source">CoinGecko pools</span></div>
     <div class="card"><i class="icon i-key"></i><h3>Mint and freeze authority</h3><p>Who can print or freeze the token, with known issuers and stake pools named.</p><span class="source">CoinGecko · Solana RPC</span></div>
     <div class="card"><i class="icon i-holders"></i><h3>Holder concentration</h3><p>A few wallets holding most of the supply counts against young tokens.</p><span class="source">CoinGecko top holders</span></div>
     <div class="card"><i class="icon i-new"></i><h3>Too new to judge</h3><p>A token with less than a day of trading gets a review, naming what is missing.</p><span class="source">CoinGecko pools</span></div>

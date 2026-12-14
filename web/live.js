@@ -10,7 +10,7 @@ export function feedItem(i) {
     h('div', {},
       h('p', {}, h('b', {}, TYPE_NAMES[i.type] ?? i.type), ' · ', ext(`https://solscan.io/token/${i.mint}`, short(i.mint))),
       h('p', { class: 'muted' }, `${i.checks.map(c => say(c.message)).join('; ')} · ${caught}`),
-      i.status === 'cleared' && h('p', {}, `Cleared ${ago(i.clearedAt)}: a re-check found it no longer holds. It no longer blocks anyone.`)),
+      i.status === 'cleared' && h('p', {}, `Cleared ${ago(i.clearedAt)}: a re-check found it no longer holds. It no longer warns anyone.`)),
     h('div', { class: 'meta' },
       h('div', {}, `by ${SOURCE_NAMES[i.detectedBy] ?? i.detectedBy}`),
       h('div', {}, i.anchor ? ext(i.anchor.url, `batch ${i.anchor.batch} on Solana`) : 'not yet on Solana')));

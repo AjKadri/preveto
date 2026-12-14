@@ -1,5 +1,7 @@
 # Preveto
 
+**Catch bad trades before your agent signs. When one agent hits a bad token or pool, every agent is warned.**
+
 A check an AI agent runs before it moves money on Solana. It answers **APPROVE**, **DECLINE** or **REVIEW**, with every reason grounded in data. A fresh check takes about a second; the answer is instant when the network already holds a flag.
 
 **Live: https://preveto.ajkadri.dev** · free to try, no wallet, no key. [Feed](https://preveto.ajkadri.dev/app/feed) · [Docs](https://preveto.ajkadri.dev/docs)
@@ -36,7 +38,7 @@ Full docs: https://preveto.ajkadri.dev/docs
 | `POST /api/verify` (a verdict) | Whether the signature is ours |
 
 ## How Coingecko API is used
-Token authorities, pool depth, trades, liquidity events and top holders come from the on-chain endpoints; reference prices from the coin price endpoint; known issuers from the RWA endpoints.
+Token authorities, pool depth, trades, liquidity events and top holders come from the on-chain endpoints; a liquidity pull is judged only on the SOL and stablecoins that left, against the SOL and stablecoins the token's pools still hold (pool composition); reference prices from the coin price endpoint; known issuers from the RWA endpoints.
 
 ## How Solana is used
 Jupiter quotes show what a trade would really pay. Mint authorities and stake pools are read on-chain. Batches of flag records are fingerprinted in Memo transactions, so history cannot be quietly changed.

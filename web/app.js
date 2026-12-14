@@ -16,7 +16,7 @@ function fullVerdict(v, ms) {
     cell('Threshold', 'mono', c.threshold === null ? '–' : String(c.threshold)),
     cell('Source', 'mono wrapany', c.source ?? '–'),
     cell('Fetched', 'mono', c.fetched_at ? c.fetched_at.slice(11, 19) : '–')));
-  const summary = v.verdict === 'APPROVE' ? 'Every check passed or is explained below.' : `${v.verdict === 'DECLINE' ? 'Do not buy' : 'Hold and look'}: ${v.reasons.map(r => CHECK_NAMES[r] ?? r).join(', ').toLowerCase()}.`;
+  const summary = v.verdict === 'APPROVE' ? 'Every check passed or is explained below.' : `${v.verdict === 'DECLINE' ? 'Declined' : 'Hold and look'}: ${v.reasons.map(r => CHECK_NAMES[r] ?? r).join(', ').toLowerCase()}.`;
   const raw = JSON.stringify(v, null, 2);
   return [
     h('div', { class: 'panel' },
@@ -45,7 +45,7 @@ if (view === 'check') {
 // What the flag records behind a verdict say on Solana.
 const anchorLines = records => records.length
   ? records.map(r => h('p', { class: 'mono wrapany' }, `Flag record ${r.seq} (${TYPE_NAMES[r.type]}): `, r.anchor ? [`batch ${r.anchor.batch} on Solana, `, ext(r.anchor.url, 'view transaction')] : 'not yet written to Solana; batches go out every 10 minutes'))
-  : [h('p', { class: 'muted' }, 'No network flag behind this verdict. Only flag records are written to Solana; this verdict is protected by its signature.')];
+  : [h('p', { class: 'muted' }, 'No network flag behind this verdict. Only flag records are written to Solana; this verdict rests on its signature.')];
 
 async function stored(id) {
   const r = await api(`/api/verdicts/${id}`);
