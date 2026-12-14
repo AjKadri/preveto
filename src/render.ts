@@ -17,7 +17,7 @@ const whole = (n: number) => Math.round(n).toLocaleString('en-US');
 
 type Item = ReturnType<typeof feed>['items'][number];
 
-const row = (i: Item) => `<div class="item" data-seq="${i.seq}"><div>${chip(i.status)}</div><div><p><b>${esc(TYPE_NAMES[i.type as keyof typeof TYPE_NAMES] ?? i.type)}</b> · ${link(`https://solscan.io/token/${i.mint}`, short(i.mint))}</p><p class="muted">${esc(i.checks.map(c => say(c.message)).join('; '))} · caught ${esc(ago(i.flaggedAt))}</p>${i.status === 'cleared' ? `<p>Cleared ${esc(ago(i.clearedAt))}: a re-check found it no longer holds. It no longer blocks anyone.</p>` : ''}</div><div class="meta"><div>by ${esc(SOURCE_NAMES[i.detectedBy as keyof typeof SOURCE_NAMES] ?? i.detectedBy)}</div><div>${i.anchor ? link(i.anchor.url, `batch ${i.anchor.batch} on Solana`) : 'not yet on Solana'}</div></div></div>`;
+const row = (i: Item) => `<div class="item" data-seq="${i.seq}"><div>${chip(i.status)}</div><div><p><b>${esc(TYPE_NAMES[i.type as keyof typeof TYPE_NAMES] ?? i.type)}</b> · ${link(`https://solscan.io/token/${i.mint}`, short(i.mint))}</p><p class="muted">${esc(i.checks.map(c => say(c.message)).join('; '))} · caught ${esc(ago(i.flaggedAt))}</p>${i.status === 'cleared' ? `<p>Cleared ${esc(ago(i.clearedAt))}: a re-check found it no longer holds. It no longer warns anyone.</p>` : ''}</div><div class="meta"><div>by ${esc(SOURCE_NAMES[i.detectedBy as keyof typeof SOURCE_NAMES] ?? i.detectedBy)}</div><div>${i.anchor ? link(i.anchor.url, `batch ${i.anchor.batch} on Solana`) : 'not yet on Solana'}</div></div></div>`;
 
 function latest(i: Item | undefined) {
   if (!i) return '<p class="mono muted">No declines recorded yet.</p>';
