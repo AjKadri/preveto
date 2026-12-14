@@ -4,21 +4,22 @@ import { ATTRIBUTION, DEFAULT_AMOUNT_USD, FRESHNESS_MS, SERVICE_NAME } from './c
 import { collect } from './collect.ts';
 import { evaluate } from './rules.ts';
 import { canonical, signVerdict } from './sign.ts';
-import { FlagStore, publicFlag, shownChecks, type FlagEvent } from './flags.ts';
+import { FlagStore, shownChecks, type FlagEvent } from './flags.ts';
 import type { SignedVerdict, Verdict } from './types.ts';
 
 export class BadRequest extends Error {}
-export interface CheckRequest { mint: string; amountUsd: number; quoteOutAmount?: string }
+export interface CheckRequest { mint: string; amountUsd: number; quoteOutAmount?: string; fresh?: boolean }
 
 export function parseRequest(body: any): CheckRequest {
-  const { mint, amountUsd = DEFAULT_AMOUNT_USD, quoteOutAmount } = body ?? {};
+  const { mint, amountUsd = DEFAULT_AMOUNT_USD, quoteOutAmount, fresh } = body ?? {};
   if (typeof mint !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) throw new BadRequest('mint must be a Solana token address');
   if (typeof amountUsd !== 'number' || !(amountUsd >= 1 && amountUsd <= 10_000_000)) throw new BadRequest('amountUsd must be a number from 1 to 10000000');
   if (quoteOutAmount !== undefined && !(typeof quoteOutAmount === 'string' && /^[1-9]\d{0,29}$/.test(quoteOutAmount))) throw new BadRequest('quoteOutAmount must be a positive integer string in token base units');
-  return { mint, amountUsd, quoteOutAmount };
+  if (fresh !== undefined && typeof fresh !== 'boolean') throw new BadRequest('fresh must be true or false');
+  return { mint, amountUsd, quoteOutAmount, ...(fresh ? { fresh: true } : {}) };
 }
 
-export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null), onServed: (fromNetwork: boolean, ms: number) => void = () => {}, verdicts = createVerdictStore()) {
+export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null), onServed: (fromNetwork: boolean, ms: number) => void = () => {}, verdicts = createVerdictStore(), onFlagsServed: (flags: FlagEvent[]) => void = () => {}) {
   const issue = (body: Omit<Verdict, 'id'>): SignedVerdict => {
     const signed = signVerdict({ ...body, id: randomBytes(9).toString('base64url') }, key);
     verdicts.save(signed);
@@ -33,15 +34,22 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
       service: SERVICE_NAME, version: 1, requestHash, attribution: ATTRIBUTION,
       verdict: 'DECLINE', mint: req.mint, amountUsd: req.amountUsd, checkedAt: new Date(clock()).toISOString(),
       established: { is: false, depthUsd: null, ageDays: null, dex: null, pool: null },
-      reasons: [...new Set(checks.map(c => c.id))], checks, network: { flags: flags.map(publicFlag) },
+      reasons: [...new Set(checks.map(c => c.id))], checks, network: { flags: flags.map(f => store.describe(f)) },
     });
   }
 
   async function run(req: CheckRequest, requestHash: string, record = true): Promise<SignedVerdict> {
     let body: Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution'>;
     try {
+      const before = req.fresh ? store.active(clock(), req.mint) : [];
       body = evaluate(await gather(req.mint, req.amountUsd, req.quoteOutAmount), clock());
       if (record) store.record({ ...body, requestHash }, clock());
+      if (before.length) {
+        // The caller asked past the network. Warnings this check disproves are cleared; the rest are named.
+        const { kept } = store.recheck(body, clock());
+        const open = kept.filter(f => before.some(b => b.id === f.id));
+        if (open.length) body.checks.push({ id: 'network_flags', status: 'info', message: `${open.length} network warning${open.length > 1 ? 's' : ''} still open on this token: ${open.map(f => `${f.type.replaceAll('_', ' ')}, raised ${f.at}`).join('; ')}`, value: open.length, threshold: null, source: null, fetched_at: null });
+      }
     } catch (err) {
       console.error('check failed:', (err as Error).message);
       body = {
@@ -67,7 +75,7 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
     const { cleared, kept } = store.recheck(verdict, clock());
     store.record(verdict, clock());
     for (const [k, v] of recent) if (v.mint === mint) recent.delete(k);
-    return { cleared: cleared.map(publicFlag), stillFlagged: store.active(clock(), mint).map(publicFlag), keptCount: kept.length, verdict };
+    return { cleared: cleared.map(f => store.describe(f)), stillFlagged: store.active(clock(), mint).map(f => store.describe(f)), keptCount: kept.length, verdict };
   }
 
   /** Flags answer first. Otherwise the same request within the freshness window returns the same verdict. */
@@ -75,11 +83,12 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
     const req = parseRequest(input);
     const requestHash = createHash('sha256').update(canonical(req)).digest('hex');
     const now = clock();
-    const flags = store.active(now, req.mint);
+    const flags = req.fresh ? [] : store.active(now, req.mint);
     const started = performance.now();
     if (flags.length) {
       const answer = fromFlags(req, requestHash, flags);
       onServed(true, performance.now() - started);
+      queueMicrotask(() => onFlagsServed(flags));
       return Promise.resolve(answer);
     }
     for (const [k, v] of recent) if (now - v.at > FRESHNESS_MS) recent.delete(k);

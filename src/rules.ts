@@ -3,7 +3,7 @@ import { T } from './config.ts';
 import { issuerNote } from './issuers.ts';
 import { STAKING_FALLBACK, type StakeControl } from './stakepool.ts';
 import { allPools, trustedPools } from './pools.ts';
-import { netTrustedRemoved, pulledPct, trustedHeld } from './pull.ts';
+import { byRealDepth, netTrustedRemoved, pulledPct, trustedHeld } from './pull.ts';
 import type { Check, Evidence, Fetched, Status, Verdict } from './types.ts';
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -44,10 +44,11 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'servic
   const info = e.info.ok ? e.info.data : null;
   const pools = e.pools.ok ? trustedPools(e.pools.data, e.mint) : [];
   const every = e.pools.ok ? allPools(e.pools.data, e.mint) : [];
-  const deep = pools[0];
+  const ranked = byRealDepth(pools, e.composition, e.mint);
+  const deep = ranked[0];
   const ageDays = deep?.created ? (now - deep.created) / 86_400_000 : null;
-  const established = !!deep && deep.reserve >= T.establishedDepthUsd && ageDays !== null && ageDays > T.establishedAgeDays;
-  const cover = established ? `covered by ${usd(deep.reserve)} depth and at least ${Math.floor(ageDays!)} days of trading` : '';
+  const established = !!deep && deep.real >= T.establishedDepthUsd && ageDays !== null && ageDays > T.establishedAgeDays;
+  const cover = established ? `covered by ${usd(deep.real)} of SOL and stablecoins and at least ${Math.floor(ageDays!)} days of trading` : '';
 
   // Token data and authorities
   if (info) add('token_data', 'pass', 'CoinGecko token data available', true, null, e.info);
@@ -70,12 +71,13 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'servic
 
   // Pool depth
   if (!deep) {
-    add('depth_floor', 'review', 'no pool paired with SOL, USDC, USDT or JitoSOL found, depth unknown', null, T.minDepthUsd, e.pools);
+    const why = pools.length ? 'the pools’ SOL and stablecoin reserves could not be read' : 'no pool paired with SOL, USDC, USDT or JitoSOL found';
+    add('depth_floor', 'review', `${why}, depth unknown`, null, T.minDepthUsd, pools.length ? e.composition : e.pools);
     add('trade_vs_depth', 'review', 'pool depth unknown', null, T.maxPoolSharePct, e.pools);
   } else {
-    add('depth_floor', deep.reserve < T.minDepthUsd ? 'decline' : 'pass', `deepest trusted pool holds ${usd(deep.reserve)} (${deep.dex})`, round(deep.reserve), T.minDepthUsd, e.pools);
-    const share = deep.reserve > 0 ? (e.amountUsd / deep.reserve) * 100 : 100;
-    add('trade_vs_depth', share > T.maxPoolSharePct ? 'decline' : 'pass', `trade is ${round(share)}% of the deepest pool`, round(share), T.maxPoolSharePct, e.pools);
+    add('depth_floor', deep.real < T.minDepthUsd ? 'decline' : 'pass', `deepest trusted pool holds ${usd(deep.real)} in SOL and stablecoins (${deep.dex})`, round(deep.real), T.minDepthUsd, e.composition);
+    const share = deep.real > 0 ? Math.min(100, (e.amountUsd / deep.real) * 100) : 100;
+    add('trade_vs_depth', share > T.maxPoolSharePct ? 'decline' : 'pass', `trade is ${round(share)}% of the SOL and stablecoins in the deepest pool`, round(share), T.maxPoolSharePct, e.composition);
   }
 
   // Liquidity pulls
@@ -179,7 +181,7 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'servic
   return {
     verdict: declined.length ? 'DECLINE' : review.length ? 'REVIEW' : 'APPROVE',
     mint: e.mint, amountUsd: e.amountUsd, checkedAt: new Date(now).toISOString(),
-    established: { is: established, depthUsd: deep ? round(deep.reserve) : null, ageDays: ageDays === null ? null : Math.floor(ageDays), dex: deep?.dex ?? null, pool: deep?.address ?? null },
+    established: { is: established, depthUsd: deep ? round(deep.real) : null, ageDays: ageDays === null ? null : Math.floor(ageDays), dex: deep?.dex ?? null, pool: deep?.address ?? null },
     reasons: (declined.length ? declined : review).map(c => c.id),
     checks,
   };

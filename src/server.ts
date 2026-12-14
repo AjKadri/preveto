@@ -3,7 +3,8 @@ import { ATTRIBUTION, SERVICE_NAME } from './config.ts';
 import { BadRequest, createChecker } from './check.ts';
 import { handleRpc } from './mcp.ts';
 import { collect } from './collect.ts';
-import { FlagStore, publicFlag, shownChecks } from './flags.ts';
+import { FlagStore, shownChecks } from './flags.ts';
+import { createRefresher } from './refresh.ts';
 import { anchorOnce, readAnchors } from './anchor.ts';
 import { startScanner } from './scanner.ts';
 import { feed, proof, related, scannerStats } from './feed.ts';
@@ -71,7 +72,7 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
       if (route === 'POST /verify') return send(res, 200, { valid: verifyVerdict(await readJson(req), key), attribution: ATTRIBUTION });
       if (route === 'GET /flags') {
         const { events } = check.store;
-        return send(res, 200, { active: check.store.active(Date.now()).map(f => ({ ...publicFlag(f), mint: f.mint, checks: shownChecks(f) })), totalRaised: events.filter(e => e.kind === 'flag').length, totalCleared: events.filter(e => e.kind === 'clear').length, attribution: ATTRIBUTION });
+        return send(res, 200, { active: check.store.active(Date.now()).map(f => ({ ...check.store.describe(f), mint: f.mint, checks: shownChecks(f) })), totalRaised: events.filter(e => e.kind === 'flag').length, totalCleared: events.filter(e => e.kind === 'clear').length, attribution: ATTRIBUTION });
       }
       if (route === 'GET /anchors') return send(res, 200, { anchors: readAnchors() });
       if (route === 'POST /recheck') return send(res, 200, await check.recheck(await readJson(req)));
@@ -93,10 +94,23 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
 if (import.meta.main) {
   const port = Number(process.env.PORT || 8787);
   const stats = createStats();
-  const key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore(), stats.record, createVerdictStore('data/verdicts'));
+  const store = new FlagStore(), refresher = createRefresher(store);
+  const key = loadKey(), check = createChecker(key, collect, Date.now, store, stats.record, createVerdictStore('data/verdicts'), flags => void refresher.served(flags));
   const host = process.env.HOST || '127.0.0.1';
   createApp(key, check, undefined, stats).listen(port, host, () => console.log(`${SERVICE_NAME} on http://${host}:${port}`));
-  if (process.env.SCANNER === '1') startScanner(check.store, { callsPerMin: Number(process.env.SCAN_CALLS_PER_MIN || 15) });
+  if (process.env.SCANNER === '1') {
+    startScanner(check.store, { callsPerMin: Number(process.env.SCAN_CALLS_PER_MIN || 15) });
+    let sweeping = false;
+    const sweep = async () => {
+      if (sweeping) return;
+      sweeping = true;
+      try { const n = await refresher.sweep(); if (n.cleared + n.still + n.unknown) console.log(`re-checked flags: ${n.still} still hold, ${n.cleared} cleared, ${n.unknown} unreadable`); }
+      catch (err) { console.error('sweep failed:', (err as Error).message); }
+      sweeping = false;
+    };
+    setTimeout(sweep, 30_000);
+    setInterval(sweep, 5 * 60_000);
+  }
   const wallet = process.env.SOLANA_KEYPAIR_PATH;
   if (wallet) {
     let busy = false;

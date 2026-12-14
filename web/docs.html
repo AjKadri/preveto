@@ -76,11 +76,11 @@
     "source": "…", "fetched_at": "…"
   }],
   "network": { "flags": [{ "id": "…", "type": "…", "detectedBy": "check" | "scanner",
-                          "flaggedAt": "…", "expiresAt": "…", "recordHash": "…" }] },
+                          "flaggedAt": "…", "lastCheckedAt": "…", "expiresAt": "…", "recordHash": "…" }] },
   "attribution": { "text": "Powered by CoinGecko API", "url": "https://www.coingecko.com/en/api" },
   "signature": { "alg": "ed25519", "publicKey": "…", "value": "…" }
 }</pre>
-  <p><code>network</code> appears only when the answer came from a shared flag. The signature covers every field except itself. Each verdict has a page at <code>{{PUBLIC_URL}}/app/v/&lt;id&gt;</code>; anyone with the link can read it.</p>
+  <p>Send <code>mint</code> and, if you like, <code>amountUsd</code>, <code>quoteOutAmount</code> and <code>fresh</code> (true skips the shared answer and runs a full check). <code>network</code> appears only when the answer came from a shared flag. The signature covers every field except itself. Each verdict has a page at <code>{{PUBLIC_URL}}/app/v/&lt;id&gt;</code>; anyone with the link can read it.</p>
 
   <h2>Other calls</h2>
   <div class="scroll"><table>
@@ -98,9 +98,15 @@
     <li>30 requests a minute per caller, and 5,000 checks a day across everyone. Over that you get HTTP 429.</li>
     <li>Trade size from 1 to 10,000,000 USD. Request body up to 64 KB.</li>
     <li>The same request within 30 seconds returns the same verdict.</li>
+    <li>Pool depth counts only the SOL, stablecoin or JitoSOL in a pool: a pool declines under $500 of it, a trade declines over 4% of it, and a token is established from $50,000 of it in a pool older than 30 days.</li>
     <li>One re-check per token per minute.</li>
     <li>Rules catch known patterns, not every bad trade. An approval is not financial advice.</li>
   </ul>
+
+  <h2>FAQ</h2>
+  <p><b>Is a warning permanent?</b> No. Warnings are shared instantly, and they expire or clear when the problem goes away. Each one is re-checked at least hourly, and again when it is served more than 15 minutes after its last check. Expiry never approves a token: the next request gets a full check.</p>
+  <p><b>How long does a warning last?</b> Quote above market: 10 minutes. Cannot sell back: 3 hours, re-checked every 15 minutes. Liquidity pulled: 24 hours. Drained pool: 24 hours, or 30 minutes for a token less than a day old. Active mint or freeze authority: 7 days.</p>
+  <p><b>Can I skip the shared answer?</b> Send <code>"fresh": true</code> to run a full check now. Warnings that are still open are listed in the result.</p>
 
   <h2>Attribution</h2>
   <p>Verdicts use CoinGecko data. If you show a verdict or any of its figures to people, show <a href="https://www.coingecko.com/en/api" rel="noopener">Powered by CoinGecko API</a> with it.</p>

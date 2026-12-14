@@ -30,7 +30,7 @@ Full docs: https://preveto.ajkadri.dev/docs
 ## API
 | Call | Does |
 |---|---|
-| `POST /check` `{ "mint", "amountUsd"?, "quoteOutAmount"? }` | A signed verdict |
+| `POST /check` `{ "mint", "amountUsd"?, "quoteOutAmount"?, "fresh"? }` | A signed verdict |
 | `POST /mcp` | The same check as an MCP tool, `preveto_check_trade` |
 | `POST /recheck` `{ "mint" }` | Look again; ends flags that no longer hold |
 | `GET /api/feed` | Flags raised, cleared and expired, with their Solana anchors |
@@ -42,8 +42,26 @@ Full docs: https://preveto.ajkadri.dev/docs
 
 One unattended hour on 14 December 2026 ([full log](docs/agent-run-2026-12-14.jsonl)): 180 tokens considered, 8 paper buys, 172 refusals, each with its reasons (146 DECLINE, 26 REVIEW). Most candidates came from brand-new pools.
 
+## Verify it
+**Warnings are current.** A network warning shows when it was raised, last re-checked and expires. Flags are re-checked at least hourly and when served stale; expiry leads to a full check, never an approval.
+
+**What happened afterwards.** Every token from the demo agent's hour is measured again the same way, all 180 together: SOL and stablecoins left in its pools, whether a $100 position can be sold back, and what a $100 buy costs now. Counts only, each out of the number that could be measured.
+
+First snapshot, 14 December 2026 22:04 UTC, 1.7 to 2.7 hours after the decisions:
+
+| | Paper bought (8) | Declined (146) | Review (26) |
+|---|---|---|---|
+| Cannot be sold back | 0 of 8 | 86 of 146 | 4 of 26 |
+| Under $1,000 of SOL and stablecoins left | 0 of 8 | 144 of 146 | 19 of 26 |
+| $100 position now returns under $50 | 0 of 8 | 105 of 144 | 12 of 25 |
+| $100 position now returns $90 or more | 7 of 8 | 4 of 144 | 6 of 25 |
+| Price down more than half | 0 of 8 | 9 of 144 | 4 of 22 |
+| Price up more than half | 0 of 8 | 5 of 144 | 5 of 22 |
+
+How to read it: most declined tokens were thin from the start, so a low return often reflects the pool at the time of the decision, not a later collapse. The short window proves nothing about the approved tokens. Snapshots at about 12 and 24 hours follow. Reproduce with `scripts/outcomes.ts` and [the agent's log](docs/agent-run-2026-12-14.jsonl).
+
 ## How Coingecko API is used
-Token authorities, pool depth, trades, liquidity events and top holders come from the on-chain endpoints; a liquidity pull is judged only on the SOL and stablecoins that left, against the SOL and stablecoins the token's pools still hold (pool composition); reference prices from the coin price endpoint; known issuers from the RWA endpoints.
+Token authorities, pool depth, trades, liquidity events and top holders come from the on-chain endpoints; pool depth and liquidity pulls are judged only on the money side of each pool (SOL, stablecoins or JitoSOL, from pool composition), never on the pool's own price for its token; a liquidity pull is judged only on the SOL and stablecoins that left, against the SOL and stablecoins the token's pools still hold (pool composition); reference prices from the coin price endpoint; known issuers from the RWA endpoints.
 
 ## How Solana is used
 Jupiter quotes show what a trade would really pay. Mint authorities and stake pools are read on-chain. Batches of flag records are fingerprinted in Memo transactions, so history cannot be quietly changed.

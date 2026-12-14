@@ -31,6 +31,20 @@ export const pulledPct = (net: number, stillHeld: number) => (net > 0 ? (net / (
 export const composition = (pools: string[]): Promise<Fetched> =>
   coingecko(`/onchain/networks/solana/pools/multi/${[...new Set(pools)].slice(0, MAX_PER_CALL).join(',')}?include_composition=true`, b => b?.data);
 
+/** Each pool's real side in USD. A pool whose figure is missing is left out. */
+export function realDepth(rows: any[], mint: string): Map<string, number> {
+  return new Map((rows ?? []).flatMap((r): [string, number][] => {
+    const held = trustedHeld([r], mint);
+    return held === null ? [] : [[r.attributes.address, held]];
+  }));
+}
+
+/** Pools with their real depth, deepest first. Those that cannot be read are not ranked. */
+export function byRealDepth<P extends { address: string }>(pools: P[], reserves: Fetched | undefined, mint: string): (P & { real: number })[] {
+  const real = reserves?.ok ? realDepth(reserves.data, mint) : new Map<string, number>();
+  return pools.flatMap(p => (real.has(p.address) ? [{ ...p, real: real.get(p.address)! }] : [])).sort((a, b) => b.real - a.real);
+}
+
 /** Real money still held across the pools. Null when any required pool or figure is missing: unknown is not zero. */
 export function trustedHeld(rows: any[], mint: string, required: string[] = []): number | null {
   const present = new Set((rows ?? []).map(r => r.attributes.address));

@@ -12,6 +12,7 @@ const TOOL = {
       mint: { type: 'string', description: 'Token mint address you are about to buy' },
       amountUsd: { type: 'number', description: 'Trade size in USD (default 100)' },
       quoteOutAmount: { type: 'string', description: 'Optional: output amount of your own quote, in token base units' },
+      fresh: { type: 'boolean', description: 'Optional: skip the shared network answer and run a full check now' },
     },
     required: ['mint'],
   },

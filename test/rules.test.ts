@@ -77,7 +77,7 @@ test('untracked liquidity events: stated for established tokens, REVIEW otherwis
   assert.equal(v.verdict, 'APPROVE');
   const c = v.checks.find(c => c.id === 'liquidity_pull')!;
   assert.equal(c.status, 'not_available');
-  assert.match(c.message, /not available on pumpswap; covered by \$500,000 depth and at least 400 days/);
+  assert.match(c.message, /not available on pumpswap; covered by \$250,000 of SOL and stablecoins and at least 400 days/);
   assert.equal(run(evidence({ liquidity })).verdict, 'REVIEW');
 });
 

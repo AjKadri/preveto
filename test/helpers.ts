@@ -25,6 +25,10 @@ export const liquidity = (kind: string, solUsd: number, msAgo: number, claimedUs
 });
 /** A clean, young-but-not-new token: $50k pool, 10 days old, market price $1, 6 decimals. */
 export function evidence(patch: Partial<Evidence> = {}): Evidence {
+  // Unless a test says otherwise, every trusted pool is balanced: half of its total is real money.
+  const listed = patch.pools ?? ok([pool('P1', 50_000, 10)]);
+  const balanced = ok((listed.ok ? listed.data : []).filter((p: any) => p.relationships.quote_token.data.id === `solana_${SOL}` || p.relationships.quote_token.data.id.includes('EPjF'))
+    .map((p: any) => reserves(p.attributes.address, Number(p.attributes.reserve_in_usd) / 2)));
   return {
     mint: MINT, amountUsd: 100,
     info: ok({ coingecko_coin_id: 'synthetic', decimals: 6, mint_authority: 'no', freeze_authority: 'no', is_honeypot: 'unknown' }),
@@ -33,7 +37,7 @@ export function evidence(patch: Partial<Evidence> = {}): Evidence {
     coinPrice: ok({ synthetic: { usd: 1, last_updated_at: NOW / 1000 - 30 } }),
     trades: { P1: ok([{ attributes: { block_timestamp: iso(20_000), is_anomalous: false, to_token_address: MINT, price_to_in_usd: '1' } }]) },
     liquidity: { P1: ok([]) },
-    composition: ok([reserves('P1', 25_000)]),
+    composition: balanced,
     quoteSmall: ok({ inAmount: '1000000', outAmount: '1000000' }),
     quote: ok({ inAmount: '100000000', outAmount: '99500000' }),
     sellQuote: ok({ outAmount: '990000' }),

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { netTrustedRemoved, pulledPct, trustedHeld } from '../src/pull.ts';
 import { evaluate } from '../src/rules.ts';
-import { MINT, NOW, evidence, liquidity, ok, pool, reserves } from './helpers.ts';
+import { MINT, NOW, evidence, fail, liquidity, ok, pool, reserves } from './helpers.ts';
 
 const r = JSON.parse(readFileSync(new URL('./fixtures/inflated-pull-recorded.json', import.meta.url), 'utf8'));
 const at = Date.parse(r.flaggedAt);
@@ -43,4 +43,34 @@ test('an emptied pool is a known zero, a missing figure without that is unknown'
   assert.equal(trustedHeld([row('0.0')], MINT), 0);
   assert.equal(trustedHeld([row('5.0')], MINT), null);
   assert.equal(trustedHeld([row(null)], MINT), null);
+});
+
+const check = (v: ReturnType<typeof evaluate>, id: string) => v.checks.find(c => c.id === id)!;
+
+test('an inflated pool that looked deep by its total no longer passes, and is never "established"', () => {
+  // $453M "reserve", $20 of SOL, 400 days old. Under the two-sided rule this was deep and established.
+  const v = evaluate(evidence({ pools: ok([pool('P1', 453_000_000, 400)]), composition: ok([reserves('P1', 20, 453_000_000)]) }), NOW);
+  assert.equal(check(v, 'depth_floor').status, 'decline');
+  assert.equal(check(v, 'trade_vs_depth').status, 'decline');
+  assert.equal(v.established.is, false);
+  assert.equal(v.verdict, 'DECLINE');
+});
+
+test('a balanced pool is judged as before, and unreadable reserves are a review', () => {
+  const honest = evaluate(evidence({ pools: ok([pool('P1', 500_000, 400)]) }), NOW);
+  assert.equal(honest.established.is, true);
+  assert.equal(honest.established.depthUsd, 250_000);
+  const blind = evaluate(evidence({ composition: fail() }), NOW);
+  assert.equal(check(blind, 'depth_floor').status, 'review');
+  assert.equal(blind.verdict, 'REVIEW');
+});
+
+test('RECORDED data: the major tokens still approve, as established, on their real-money depth', () => {
+  const majors = JSON.parse(readFileSync(new URL('./fixtures/majors-recorded.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(majors), ['SOL', 'BONK', 'PYTH', 'WIF', 'JUP', 'JTO', 'RAY', 'USDC']);
+  for (const [name, { recordedAt, evidence: e }] of Object.entries<any>(majors)) {
+    const v = evaluate(e, Date.parse(recordedAt));
+    assert.equal(v.verdict, 'APPROVE', `${name}: ${v.reasons.join()}`);
+    assert.equal(v.established.is, true, name);
+  }
 });

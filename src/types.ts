@@ -42,7 +42,7 @@ export interface Verdict {
   established: { is: boolean; depthUsd: number | null; ageDays: number | null; dex: string | null; pool: string | null };
   reasons: string[];
   checks: Check[];
-  network?: { flags: { id: string; type: string; detectedBy: string; flaggedAt: string; expiresAt: string; recordHash: string }[] };
+  network?: { flags: { id: string; type: string; detectedBy: string; flaggedAt: string; expiresAt: string; recordHash: string; lastCheckedAt?: string }[] };
   attribution: { text: string; url: string };
 }
 

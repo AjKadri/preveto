@@ -11,12 +11,14 @@ export const USDT = 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB';
 /** Depth only counts in pools paired with these. Pools against anything else can report any reserve they like. */
 export const TRUSTED_QUOTES = new Set([SOL, USDC, USDT, 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn']);
 
+// Depth is the SOL, stablecoin or JitoSOL side of a pool only: a pool prices its own token at anything it likes.
+// The depth figures are half of what a two-sided total would be, so an honest, balanced pool is judged as before.
 export const T = {
-  establishedDepthUsd: 100_000,
+  establishedDepthUsd: 50_000,
   establishedAgeDays: 30,
   tooNewHours: 24,
-  minDepthUsd: 1_000,
-  maxPoolSharePct: 2,
+  minDepthUsd: 500,
+  maxPoolSharePct: 4,
   maxImpactPct: 5,
   maxOverpayPct: 10,
   maxUnderpricePct: 10,
