@@ -37,3 +37,10 @@ test('a removal with unreadable reserves is a review, never a pass', () => {
   }
   assert.equal(trustedHeld([reserves('P1', 1)], MINT, ['P1', 'P2']), null);
 });
+
+test('an emptied pool is a known zero, a missing figure without that is unknown', () => {
+  const row = (balance: string | null) => ({ ...reserves('P1', 1), attributes: { address: 'P1', quote_token_liquidity_usd: null, quote_token_balance: balance } });
+  assert.equal(trustedHeld([row('0.0')], MINT), 0);
+  assert.equal(trustedHeld([row('5.0')], MINT), null);
+  assert.equal(trustedHeld([row(null)], MINT), null);
+});

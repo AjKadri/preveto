@@ -40,8 +40,10 @@ export function trustedHeld(rows: any[], mint: string, required: string[] = []):
     const id = (k: string) => String(r.relationships?.[k]?.data?.id ?? '').replace('solana_', '');
     const side = realSide(id('base_token'), id('quote_token'), mint);
     if (!side) continue;
-    const usd = r.attributes[`${side}_token_liquidity_usd`];
-    if (usd === null || usd === undefined || !Number.isFinite(Number(usd))) return null;
+    // An emptied pool comes with a zero balance and no USD figure: that is a known zero.
+    const balance = r.attributes[`${side}_token_balance`];
+    const usd = r.attributes[`${side}_token_liquidity_usd`] ?? (balance !== null && balance !== undefined && Number(balance) === 0 ? 0 : null);
+    if (usd === null || !Number.isFinite(Number(usd))) return null;
     total += Number(usd);
   }
   return total;
