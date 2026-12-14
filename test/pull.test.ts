@@ -74,3 +74,18 @@ test('RECORDED data: the major tokens still approve, as established, on their re
     assert.equal(v.established.is, true, name);
   }
 });
+
+test('a deep but young pool with an active mint authority is declined; depth alone never makes a token established', () => {
+  const info = ok({ ...evidence().info.data, mint_authority: 'yes' });
+  const judge = (ageDays: number) => evaluate(evidence({ info, pools: ok([pool('P1', 10_000_000, ageDays)]) }), NOW);
+  for (const age of [2, 29, 30]) {
+    const v = judge(age);
+    assert.equal(v.established.depthUsd, 5_000_000);
+    assert.equal(v.established.is, false, `${age} days`);
+    assert.equal(check(v, 'mint_authority').status, 'decline', `${age} days`);
+    assert.equal(v.verdict, 'DECLINE', `${age} days`);
+  }
+  const old = judge(31);
+  assert.equal(old.established.is, true);
+  assert.equal(old.verdict, 'REVIEW');
+});
