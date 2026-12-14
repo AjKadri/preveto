@@ -17,3 +17,24 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+  # Demo agent, paper trading: runs for a set time, then stops. Started only when asked for by name.
+  agent:
+    profiles: [agent]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: ["node", "src/agent.ts"]
+    restart: "no"
+    env_file: ../.env
+    environment:
+      SERVICE_URL: http://preveto:8787
+      SOLANA_KEYPAIR_PATH: ""
+      AGENT_MINUTES: "${AGENT_MINUTES:-60}"
+    volumes:
+      - ../data/agent:/app/data/agent # only its own log: it never sees the keys or the flag history
+    healthcheck:
+      disable: true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
