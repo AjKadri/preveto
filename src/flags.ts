@@ -106,6 +106,6 @@ export const pullMessage = (trustedUsd: number | undefined, pool: string | undef
  * which a token can inflate without limit, so only the SOL and stablecoin side is stated. Stored records are not changed.
  */
 export const shownChecks = (f: FlagEvent): Check[] =>
-  f.checks.map(c => (c.id !== 'liquidity_pull' ? c : { ...c, message: pullMessage(f.trustedUsd, c.message.match(/from pool (\S+)$/)?.[1]) }));
+  f.checks.map(c => (c.id !== 'liquidity_pull' || !/ of liquidity removed /.test(c.message) ? c : { ...c, message: pullMessage(f.trustedUsd, c.message.match(/from pool (\S+)$/)?.[1]) }));
 
 export const publicFlag = (f: FlagEvent) => ({ id: f.id, type: f.type, detectedBy: f.detectedBy!, flaggedAt: f.at, expiresAt: f.expiresAt!, recordHash: f.hash });

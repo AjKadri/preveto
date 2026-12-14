@@ -1,5 +1,5 @@
 {
- "label": "RECORDED mainnet data, 13 Dec 2026 spike scan. Not live.",
+ "label": "RECORDED mainnet data, 13 Dec 2026 spike scan. Not live. Pool reserves (composition) were not captured then: they were read on 2026-12-14.",
  "recordedAt": "2026-12-13T18:35:43.248Z",
  "evidence": {
   "mint": "JjrgcvDJffz45qBN7vqgMZukkstqzzNDh6XsS7NP9Yu",
@@ -546,6 +546,35 @@
    },
    "source": "not recorded",
    "fetched_at": "2026-12-13T18:35:40.405Z"
+  },
+  "composition": {
+   "ok": true,
+   "status": 200,
+   "data": [
+    {
+     "attributes": {
+      "address": "3V3q3AD7fdyTtW9eTuDKyWqcqKv3SX23e5aNt1WiS98D",
+      "base_token_liquidity_usd": "47.65249994586133939118024155713",
+      "quote_token_liquidity_usd": "0.000000056520168687885"
+     },
+     "relationships": {
+      "base_token": {
+       "data": {
+        "id": "solana_JjrgcvDJffz45qBN7vqgMZukkstqzzNDh6XsS7NP9Yu",
+        "type": "token"
+       }
+      },
+      "quote_token": {
+       "data": {
+        "id": "solana_So11111111111111111111111111111111111111112",
+        "type": "token"
+       }
+      }
+     }
+    }
+   ],
+   "source": "/onchain/networks/solana/pools/multi/3V3q3AD7fdyTtW9eTuDKyWqcqKv3SX23e5aNt1WiS98D",
+   "fetched_at": "2026-12-14T21:02:24.213Z"
   }
  }
 }

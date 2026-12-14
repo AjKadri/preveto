@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluate } from '../src/rules.ts';
-import { NOW, evidence, established, fail, iso, ok, pool } from './helpers.ts';
+import { NOW, evidence, established, fail, iso, ok, pool, liquidity, reserves } from './helpers.ts';
 
 const run = (e = evidence()) => evaluate(e, NOW);
 const statusOf = (v: ReturnType<typeof run>, id: string) => v.checks.find(c => c.id === id)?.status;
@@ -66,7 +66,7 @@ test('a huge pool against an untrusted token does not make a token established',
 });
 
 test('recent liquidity removal is declined; an old one is ignored', () => {
-  const ev = (ago: number) => ({ P1: ok([{ attributes: { kind: 'remove', volume_in_usd: '40000', block_timestamp: iso(ago) } }]) });
+  const ev = (ago: number) => ({ P1: ok([liquidity('remove', 20_000, ago)]) });
   assert.equal(statusOf(run(evidence({ liquidity: ev(5 * 60_000) })), 'liquidity_pull'), 'decline');
   assert.equal(statusOf(run(evidence({ liquidity: ev(3 * 3_600_000) })), 'liquidity_pull'), 'pass');
 });

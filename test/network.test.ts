@@ -8,7 +8,7 @@ import { createChecker } from '../src/check.ts';
 import { FlagStore, recordHash, shownChecks } from '../src/flags.ts';
 import { feed } from '../src/feed.ts';
 import { batchHash, nextBatch } from '../src/anchor.ts';
-import { netRemoved, netTrustedRemoved, pulledPct } from '../src/scanner.ts';
+import { netTrustedRemoved, pulledPct } from '../src/pull.ts';
 import { verifyVerdict } from '../src/sign.ts';
 import { base58, loadKeypair, memoMessage, signMessage, unbase58 } from '../src/solana.ts';
 import { evaluate } from '../src/rules.ts';
@@ -109,12 +109,12 @@ test('flags survive a restart', () => {
 });
 
 test('scanner maths: recent net removal against the depth still held', () => {
-  const ev = (kind: string, usd: number, ago: number) => ({ attributes: { kind, volume_in_usd: String(usd), block_timestamp: iso(ago) } });
-  assert.equal(netRemoved([ev('remove', 500, 1000), ev('add', 200, 1000), ev('remove', 9999, 7_200_000)], NOW), 300);
   assert.equal(pulledPct(50, 50), 50);
   assert.equal(pulledPct(-5, 50), 0);
   const sided = { attributes: { kind: 'remove', block_timestamp: iso(1000), volume_in_usd: '1000000', base_token_address: 'Junk', quote_token_address: 'So11111111111111111111111111111111111111112', quote_token_amount: '10', quote_token_price_in_usd: '50' } };
   assert.equal(netTrustedRemoved([sided], NOW), 500, 'only the SOL side counts');
+  const move = (kind: string, ago: number) => ({ attributes: { ...sided.attributes, kind, block_timestamp: iso(ago) } });
+  assert.equal(netTrustedRemoved([move('remove', 1000), move('remove', 1000), move('add', 1000), move('remove', 7_200_000)], NOW), 500, 'net of what was put back, inside the hour');
 });
 
 test('memo transaction: key file, signature and base58 round trip', () => {

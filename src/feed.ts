@@ -27,7 +27,8 @@ export function scannerStats(path = 'data/scanner-stats.json'): unknown {
 
 export function networkStats(events: FlagEvent[], now: number) {
   const flags = events.filter(e => e.kind === 'flag');
-  const pulls = flags.filter(e => e.type === 'liquidity_pulled');
+  // A pull that a re-check cleared did not qualify, so it is not counted as a catch.
+  const pulls = flags.filter(e => e.type === 'liquidity_pulled' && !events.some(c => c.kind === 'clear' && c.id === e.id));
   const valued = pulls.filter(e => typeof e.trustedUsd === 'number');
   return {
     pulls: pulls.length, pullsSince: pulls[0]?.at ?? null,

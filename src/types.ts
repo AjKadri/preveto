@@ -11,6 +11,7 @@ export interface Evidence {
   coinPrice?: Fetched;       // only for tokens CoinGecko lists
   trades: Record<string, Fetched>;
   liquidity: Record<string, Fetched>;
+  composition?: Fetched;     // both sides of each trusted pool, for judging pulls
   quoteSmall: Fetched;
   quote: Fetched;
   sellQuote?: Fetched;
