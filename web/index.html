@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Preveto: veto bad trades before your agent signs</title>
 <meta name="description" content="Pre-trade checks for AI agents on Solana, grounded in live CoinGecko and Solana data.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Preveto">
+<meta property="og:title" content="Preveto: veto bad trades before your agent signs">
+<meta property="og:description" content="Pre-trade checks for AI agents on Solana, grounded in live CoinGecko and Solana data.">
+<meta property="og:url" content="{{PUBLIC_URL}}/">
+<meta property="og:image" content="{{PUBLIC_URL}}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#F7F7F5">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/styles.css">
@@ -28,15 +42,15 @@
   </div>
   <div class="hero-art">
     <svg class="cubes" id="cubes" viewBox="0 0 460 170" role="img" aria-label="Line drawing of token pools, one of them declined"></svg>
-    <div id="latest"><p class="mono muted">Loading the latest real decline…</p></div>
+    <div id="latest">{{latest}}</div>
   </div>
 </header>
 
 <div class="stats"><div class="wrap">
-  <div class="stat"><b id="s-pulls">–</b><span>liquidity pulls caught</span><small id="s-pulls-w"></small></div>
-  <div class="stat"><b id="s-value">–</b><span>SOL and stablecoins pulled</span><small id="s-value-w"></small></div>
-  <div class="stat"><b id="s-ms">–</b><span>network decline time</span><small id="s-ms-w"></small></div>
-  <div class="stat"><b id="s-checks">–</b><span>checks run</span><small id="s-checks-w"></small></div>
+  <div class="stat"><b id="s-pulls">{{s_pulls}}</b><span>liquidity pulls caught</span><small id="s-pulls-w">{{s_pulls_w}}</small></div>
+  <div class="stat"><b id="s-value">{{s_value}}</b><span>SOL and stablecoins pulled</span><small id="s-value-w">{{s_value_w}}</small></div>
+  <div class="stat"><b id="s-ms">{{s_ms}}</b><span>network decline time</span><small id="s-ms-w">{{s_ms_w}}</small></div>
+  <div class="stat"><b id="s-checks">{{s_checks}}</b><span>checks run</span><small id="s-checks-w">{{s_checks_w}}</small></div>
 </div></div>
 
 <div class="band">
@@ -53,7 +67,7 @@
       <p class="eyebrow">The network</p>
       <h2>Caught once. Refused everywhere.</h2>
       <p class="lead">A scanner also watches pools for liquidity being pulled, so a flag can be waiting before any agent asks.</p>
-      <div id="example"></div>
+      <div id="example">{{example}}</div>
     </div>
   </div>
 </div></section>
@@ -74,6 +88,7 @@
 
 <section id="try"><div class="wrap reveal">
   <div class="head"><p class="eyebrow">Try a check</p><h2>Paste a token.</h2><p class="lead">Free, on live data. No wallet, no key, nothing to install.</p></div>
+  <noscript><p class="muted">The check box needs JavaScript. You can also <a href="/docs">call the API</a>.</p></noscript>
   <form class="check" id="form">
     <label>Token mint address<input name="mint" required spellcheck="false" autocomplete="off" placeholder="Solana token address"></label>
     <label>Trade size, USD<input name="amount" type="number" min="1" max="10000000" value="100" required></label>
@@ -85,7 +100,7 @@
 
 <section><div class="wrap reveal">
   <div class="head"><p class="eyebrow">Proof</p><h2>Signed verdicts. History on Solana.</h2><p class="lead">Batches of flag records are fingerprinted in Solana transactions, so they cannot be quietly changed.</p></div>
-  <div id="anchors"></div>
+  <div id="anchors">{{anchors}}</div>
   <p class="actions"><a class="btn ghost" href="/app/verify">Verify a verdict</a></p>
 </div></section>
 
@@ -113,8 +128,8 @@
 
 <section><div class="wrap reveal">
   <div class="head"><p class="eyebrow">Public feed</p><h2>Latest declines.</h2></div>
-  <div class="status mono" id="status"></div>
-  <div class="list" id="feed"></div>
+  <div class="status mono" id="status">{{status}}</div>
+  <div class="list" id="feed">{{feed}}</div>
   <p class="actions"><a class="btn" href="/app/feed">See all</a></p>
 </div></section>
 

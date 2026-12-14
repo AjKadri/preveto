@@ -43,7 +43,7 @@ onceVisible(net, () => {
 // The hero card and the worked example come from the real feed.
 const feed = api('/api/feed?limit=40');
 feed.then(async ({ items }) => {
-  const pick = items.find(i => i.type === 'cannot_sell') ?? items[0];
+  const pick = items.find(i => i.status === 'active') ?? items[0];
   if (!pick) return $('#latest').replaceChildren(h('p', { class: 'mono muted' }, 'No declines recorded yet.'));
   const v = { verdict: 'DECLINE', mint: pick.mint, checks: pick.checks.map(c => ({ ...c, message: say(c.message) })) };
   $('#latest').replaceChildren(verdictCard(v, { note: `recorded · caught ${ago(pick.flaggedAt)} by ${SOURCE_NAMES[pick.detectedBy]}` }));
@@ -71,7 +71,7 @@ api('/api/stats').then(s => {
   const set = (id, value, format, window) => {
     const el = $(`#${id}`);
     $(`#${id}-w`).textContent = window;
-    if (value === null) return;
+    if (value === null) return void (el.textContent = '–');
     const show = () => {
       if (still) return void (el.textContent = format(value));
       const t0 = performance.now();

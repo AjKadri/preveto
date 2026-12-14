@@ -11,6 +11,7 @@ import { createVerdictStore } from './verdicts.ts';
 import { createLimiter } from './limit.ts';
 import { createStats } from './stats.ts';
 import { serveStatic } from './static.ts';
+import { createRenderer } from './render.ts';
 import { networkStats } from './feed.ts';
 import { loadKey, publicKeyOf, verifyVerdict } from './sign.ts';
 
@@ -24,6 +25,7 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
     for await (const chunk of req) { raw += chunk; if (raw.length > 64_000) throw new BadRequest('request too large'); }
     try { return JSON.parse(raw); } catch { throw new BadRequest('body must be JSON'); }
   };
+  const render = createRenderer(() => check.store.events, () => stats.summary());
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://local');
@@ -53,7 +55,7 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
         }) : [];
         return send(res, 200, { signatureValid, publicKey: publicKeyOf(key), flags, attribution: ATTRIBUTION });
       }
-      if (req.method === 'GET' && serveStatic(url.pathname, res)) return;
+      if (req.method === 'GET' && serveStatic(url.pathname, res, () => render(url.pathname, url.searchParams))) return;
       if (route === 'GET /api/stats') return send(res, 200, { ...networkStats(check.store.events, Date.now()), ...stats.summary(), scanner: scannerStats(), attribution: ATTRIBUTION });
       const kept = route.match(/^GET \/api\/verdicts\/([A-Za-z0-9_-]{8,32})$/);
       if (kept) {

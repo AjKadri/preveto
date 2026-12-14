@@ -186,3 +186,6 @@ form.check{grid-template-columns:1fr}
 *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 .reveal{opacity:1;transform:none}
 }
+
+/* Without scripts nothing waits to be revealed, and controls that need them are left out. */
+@media (scripting:none){.reveal{opacity:1;transform:none}#cubes,#network,form.check,.samples,#type,#status,label:has(>select),#verify,#verdict{display:none}}

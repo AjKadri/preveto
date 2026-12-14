@@ -3,7 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preveto app</title>
+<title>{{title}}</title>
+<meta name="description" content="Pre-trade checks for AI agents on Solana, grounded in live CoinGecko and Solana data.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Preveto">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="Pre-trade checks for AI agents on Solana, grounded in live CoinGecko and Solana data.">
+<meta property="og:image" content="{{PUBLIC_URL}}/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#F7F7F5">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/styles.css">
@@ -15,8 +27,8 @@
   <div class="links"><a href="/app">Check</a><a href="/app/feed">Feed</a><a href="/app/verify">Verify</a><a href="/docs">Docs</a></div>
   <a class="btn small" href="/#developers">Add to your agent</a>
 </div></nav>
-<main class="app"><div class="wrap">
-  <div id="view-check" class="stack" hidden>
+<main class="app"><noscript><div class="wrap"><p class="muted">The feed reads without JavaScript. Checking and verifying need it, or <a href="/docs">the API</a>.</p></div></noscript><div class="wrap">
+  <div id="view-check" class="stack" {{hidden_check}}>
     <div><p class="eyebrow">Check</p><h1>Check a trade</h1><p class="muted">Live data. Free, no wallet, no key.</p></div>
     <form class="check" id="form">
       <label>Token mint address<input name="mint" required spellcheck="false" autocomplete="off" placeholder="Solana token address"></label>
@@ -26,21 +38,21 @@
     <div class="samples" id="samples"></div>
     <div id="result" class="stack" aria-live="polite"></div>
   </div>
-  <div id="view-feed" class="stack" hidden>
+  <div id="view-feed" class="stack" {{hidden_feed}}>
     <div><p class="eyebrow">Network feed</p><h1>Declines and cleared flags</h1></div>
     <div class="row">
       <label>Reason<select id="type"><option value="">All reasons</option></select></label>
       <label>Status<select id="status"><option value="">Any status</option><option value="active">Active</option><option value="cleared">Cleared</option><option value="expired">Expired</option></select></label>
     </div>
-    <div class="status mono" id="live"></div>
-    <div class="list" id="feed"></div>
+    <div class="status mono" id="live">{{status}}</div>
+    <div class="list" id="feed">{{feed}}</div>
     <div><button class="btn ghost" id="more" hidden>Load more</button></div>
   </div>
-  <div id="view-one" class="stack" hidden>
+  <div id="view-one" class="stack" {{hidden_one}}>
     <div><p class="eyebrow">Verdict</p><h1>A signed verdict</h1></div>
     <div id="one" class="stack"></div>
   </div>
-  <div id="view-verify" class="stack" hidden>
+  <div id="view-verify" class="stack" {{hidden_verify}}>
     <div><p class="eyebrow">Verify</p><h1>Verify a signed verdict</h1><p class="muted">Paste a verdict link, its ID, or the whole verdict as JSON.</p></div>
     <label>Link, ID or signed verdict<textarea id="verdict" spellcheck="false" placeholder="{{PUBLIC_URL}}/app/v/…"></textarea></label>
     <div><button class="btn" id="verify">Verify</button></div>

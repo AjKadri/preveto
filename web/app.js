@@ -62,6 +62,7 @@ if (view === 'feed') {
   $('#type').append(...Object.entries(TYPE_NAMES).map(([value, name]) => h('option', { value }, name)));
   const wanted = new URLSearchParams(location.search).get('status');
   if (wanted) $('#status').value = wanted;
+  $('#type').value = new URLSearchParams(location.search).get('type') ?? '';
   const feed = liveFeed({
     list: $('#feed'), status: $('#live'), limit: 30, more: $('#more'),
     filters: () => ({ type: $('#type').value, status: $('#status').value }),
