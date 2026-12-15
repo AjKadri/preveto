@@ -1,6 +1,6 @@
 # Preveto
 
-**Catch bad trades before your agent signs. When one agent hits a bad token or pool, every agent is warned.**
+**Catch bad trades before your agent signs. One check protects every agent after it.**
 
 A check an AI agent runs before it moves money on Solana. It answers **APPROVE**, **DECLINE** or **REVIEW**, with every reason grounded in data. A fresh check takes about a second; the answer is instant when the network already holds a flag.
 
@@ -70,7 +70,18 @@ Second snapshot, 15 December 2026 08:33 UTC, 12.4 to 13.1 hours after the decisi
 | Price down more than half | 0 of 8 | 9 of 144 | 4 of 22 |
 | Price up more than half | 0 of 8 | 5 of 144 | 6 of 22 |
 
-How to read it: most declined tokens were thin from the start, so a low return often reflects the pool at the time of the decision, not a later collapse. The short windows prove nothing about the approved tokens: all 8 can still be sold back and none lost its liquidity, but the $100 return fell below $90 for four of them (between $68 and $86; prices down 14% to 31%), which is ordinary price movement, not a pulled pool. A snapshot at about 24 hours follows. Reproduce with `scripts/outcomes.ts` and [the agent's log](docs/agent-run-2026-12-14.jsonl).
+Third snapshot, 15 December 2026 12:03 UTC, 15.7 to 16.6 hours after the decisions:
+
+| | Paper bought (8) | Declined (146) | Review (26) |
+|---|---|---|---|
+| Cannot be sold back | 0 of 8 | 84 of 146 | 4 of 26 |
+| Under $1,000 of SOL and stablecoins left | 0 of 8 | 143 of 146 | 20 of 26 |
+| $100 position now returns under $50 | 0 of 8 | 105 of 144 | 12 of 25 |
+| $100 position now returns $90 or more | 5 of 8 | 5 of 144 | 7 of 25 |
+| Price down more than half | 0 of 8 | 8 of 144 | 4 of 22 |
+| Price up more than half | 0 of 8 | 5 of 144 | 6 of 22 |
+
+How to read it: most declined tokens were thin from the start, so a low return often reflects the pool at the time of the decision, not a later collapse. The short windows prove nothing about the approved tokens: all 8 can still be sold back and none lost its liquidity, but the $100 return is below $90 for three of them ($70 to $85, prices down 13% to 28%), which is ordinary price movement, not a pulled pool. A snapshot at about 24 hours follows. Reproduce with `scripts/outcomes.ts` and [the agent's log](docs/agent-run-2026-12-14.jsonl).
 
 ## How Coingecko API is used
 Token authorities, pool depth, trades, liquidity events and top holders come from the on-chain endpoints; pool depth and liquidity pulls are judged only on the money side of each pool (SOL, stablecoins or JitoSOL, from pool composition), never on the pool's own price for its token; a liquidity pull is judged only on the SOL and stablecoins that left, against the SOL and stablecoins the token's pools still hold (pool composition); reference prices from the coin price endpoint; known issuers from the RWA endpoints.
@@ -79,10 +90,9 @@ Token authorities, pool depth, trades, liquidity events and top holders come fro
 Paid checks settle in USDC on Solana mainnet over x402: the caller signs a transfer, a facilitator submits it, and the transaction signature is stored in the signed verdict. First settled payment: [32a9Mw…n9kg](https://solscan.io/tx/32a9MwrMdPjfXZCsf42GdUwXTuCRLbdzaq3d3mA9DNuFDkRhgvU5G3kghhSAjqQd8n2HPm9py5BrAomxv7Bmn9kg), made by a test buyer (`scripts/x402-pay.ts`) on 15 December 2026. Jupiter quotes show what a trade would really pay. Mint authorities and stake pools are read on-chain. Batches of flag records are fingerprinted in Memo transactions, so history cannot be quietly changed.
 
 ## What's next
-- Transaction simulation: check the transaction an agent is about to sign (the program it calls, slippage, the recipient), not only the token and the price.
+- Agent-set stricter limits, for example a lower price-impact ceiling.
+- A watch endpoint for tokens an agent already holds.
 - Any-to-any swaps, not only buys of a token with SOL or a stablecoin.
-- Alerts for tokens an agent already holds: a webhook when a held token is flagged.
-- Stricter limits set by the agent, for example a lower price-impact ceiling.
 - More chains.
 - Own reserve tracking where CoinGecko has no liquidity events.
 - Wider scanner coverage across more exchanges.

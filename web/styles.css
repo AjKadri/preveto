@@ -221,3 +221,10 @@ form.check{grid-template-columns:1fr}
 .foot-links a{color:var(--ink)}
 @media (max-width:900px){.problem{grid-template-columns:1fr;gap:40px}}
 @media (max-width:640px){.case{padding:16px}.case .lab{font-size:17px}.case .val{font-size:21px}.faq summary{font-size:17px}}
+
+/* Hero check box */
+.hero-check{margin-top:28px;max-width:560px}
+.hero .samples{margin-top:12px}
+.hero-note{margin-top:14px;font-size:14px}
+#result:not(:empty)+#latest{display:none}
+#result{margin-bottom:16px}

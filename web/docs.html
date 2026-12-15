@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Preveto docs</title>
 <meta property="og:title" content="Preveto docs">
-<meta property="og:description" content="Catch bad trades before your agent signs. When one agent hits a bad token or pool, every agent is warned. Quick start, verdicts, response schema and limits.">
+<meta property="og:description" content="Catch bad trades before your agent signs. One check protects every agent after it. Quick start, verdicts, response schema and limits.">
 <meta property="og:image" content="{{PUBLIC_URL}}/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
@@ -26,7 +26,7 @@
 <main class="app"><div class="wrap docs">
   <p class="eyebrow">Docs</p>
   <h1>Check before your agent signs</h1>
-    <p class="lead">Catch bad trades before your agent signs. When one agent hits a bad token or pool, every agent is warned.</p>
+    <p class="lead">Catch bad trades before your agent signs. One check protects every agent after it.</p>
 
   <h2>Quick start</h2>
   <p>Add the MCP server to Claude Code:</p>
@@ -124,6 +124,8 @@
   <p><b>Is a warning permanent?</b> No. Warnings are shared instantly, and they expire or clear when the problem goes away. Each one is re-checked at least hourly, and again when it is served more than 15 minutes after its last check. Expiry never approves a token: the next request gets a full check.</p>
   <p><b>How long does a warning last?</b> Quote above market: 10 minutes. Cannot sell back: 3 hours, re-checked every 15 minutes. Liquidity pulled: 24 hours. Drained pool: 24 hours, or 30 minutes for a token less than a day old. Active mint or freeze authority: 7 days.</p>
   <p><b>Can I skip the shared answer?</b> Send <code>"fresh": true</code> to run a full check now. Warnings that are still open are listed in the result.</p>
+
+  <p><b>Does Preveto publish who asked?</b> No. Warnings show the token, the problem and the evidence, never the caller. Each verdict has a private link with a random ID; anyone you share it with can read it, and for paid checks it shows the paying wallet.</p>
 
   <h2>Attribution</h2>
   <p>Verdicts use CoinGecko data. If you show a verdict or any of its figures to people, show <a href="https://www.coingecko.com/en/api" rel="noopener">Powered by CoinGecko API</a> with it.</p>

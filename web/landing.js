@@ -94,3 +94,6 @@ $('#copy').addEventListener('click', e => navigator.clipboard.writeText($('#lead
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('[data-tab]').forEach(o => { o.setAttribute('aria-selected', String(o === b)); $(`#tab-${o.dataset.tab}`).hidden = o !== b; });
 }));
+
+// On a narrow screen the result sits below the form: bring it into view when it arrives.
+new MutationObserver(() => { if (innerWidth < 900 && $('#result').firstChild) $('#result').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); }).observe($('#result'), { childList: true });

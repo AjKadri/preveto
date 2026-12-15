@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Preveto: catch bad trades before your agent signs</title>
-<meta name="description" content="Catch bad trades before your agent signs. When one agent hits a bad token or pool, every agent is warned.">
+<meta name="description" content="Catch bad trades before your agent signs. One check protects every agent after it.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Preveto">
 <meta property="og:title" content="Preveto: catch bad trades before your agent signs">
-<meta property="og:description" content="Catch bad trades before your agent signs. When one agent hits a bad token or pool, every agent is warned.">
+<meta property="og:description" content="Catch bad trades before your agent signs. One check protects every agent after it.">
 <meta property="og:url" content="{{PUBLIC_URL}}/">
 <meta property="og:image" content="{{PUBLIC_URL}}/og.png">
 <meta property="og:image:width" content="1200">
@@ -30,18 +30,26 @@
   <div class="links">
     <a href="#how">How it works</a><a href="#checks">Checks</a><a href="/app/feed">Network feed</a><a href="#developers">Developers</a><a href="/docs">Docs</a><a href="https://github.com/AjKadri/preveto" rel="noopener">GitHub</a>
   </div>
-  <a class="btn small" href="#try">Try a check</a>
+  <a class="btn small" href="#form">Try a check</a>
 </div></nav>
 
 <header class="wrap hero">
   <div>
     <p class="eyebrow">Pre-trade checks for AI agents on Solana</p>
     <h1><span class="accent">Catch</span> bad trades before your agent signs.</h1>
-    <p class="lead">Preveto checks every trade against live CoinGecko and Solana data. When one agent hits a bad token or pool, every agent is warned.</p>
-    <div class="actions"><a class="btn" href="#try">Try a check</a><a class="btn ghost" href="#developers">Add to your agent</a></div>
+    <p class="lead">Preveto checks every trade against live CoinGecko and Solana data. One check protects every agent after it.</p>
+    <noscript><p class="muted">The check box needs JavaScript. You can also <a href="/docs">call the API</a>.</p></noscript>
+    <form class="check hero-check" id="form">
+      <label>Token mint address<input name="mint" required spellcheck="false" autocomplete="off" placeholder="Solana token address"></label>
+      <label>Trade size, USD<input name="amount" type="number" min="1" max="10000000" value="100" required></label>
+      <button class="btn">Check</button>
+    </form>
+    <div class="samples" id="samples"></div>
+    <p class="hero-note muted">Free, on live data. No wallet, no key. <a href="#developers">Add it to your agent</a></p>
   </div>
   <div class="hero-art">
     <svg class="cubes" id="cubes" viewBox="0 0 460 170" role="img" aria-label="Line drawing of token pools, one of them declined"></svg>
+    <div id="result" aria-live="polite"></div>
     <div id="latest">{{latest}}</div>
   </div>
 </header>
@@ -71,7 +79,7 @@
       <text class="lab" x="125" y="212" text-anchor="middle">12:28 pool created</text>
       <text class="lab" x="395" y="212" text-anchor="middle">12:36 SOL removed</text>
       <path class="arrow" d="M205 115 H315 M305 107 l10 8 l-10 8"/>
-      <text class="lab warn" x="260" y="240" text-anchor="middle">12:39 Preveto warns every agent</text>
+      <text class="lab warn" x="260" y="240" text-anchor="middle">12:39 warning on the network</text>
     </svg>
     <p class="mono muted">SOL in the Inscribe / SOL pool, eight minutes after it opened. Token <a href="https://solscan.io/token/Fhnty1BJP2FKskGsBq1fEWKenrfuhZpM7iwu94TUdBs5" rel="noopener">Fhnty1…dBs5</a>, in the <a href="/app/feed">network feed</a>.</p>
   </figure>
@@ -83,13 +91,13 @@
   <div class="steps">
     <div class="step"><p class="eyebrow">01 · Ask</p><h3>The agent sends its planned trade</h3><p>A token, a size and, if it has one, its own quote. Over MCP or a single HTTP call.</p></div>
     <div class="step"><p class="eyebrow">02 · Verdict</p><h3>Approve, decline or review</h3><p>Every reason carries its value, threshold, source and time. The verdict is signed. Missing data never approves.</p></div>
-    <div class="step"><p class="eyebrow">03 · Network</p><h3>One decline warns everyone</h3><p>A fact about a token becomes a shared flag, so the next agent gets a DECLINE at once, with the same evidence.</p></div>
+    <div class="step"><p class="eyebrow">03 · Network</p><h3>One decline is shared</h3><p>A fact about a token becomes a shared flag, so the next agent gets a DECLINE at once, with the same evidence.</p></div>
   </div>
   <div class="network">
     <svg id="network" viewBox="0 0 440 440" role="img" aria-label="A flag spreading from one agent to the others"></svg>
     <div>
       <p class="eyebrow">The network</p>
-      <h2>Caught once. Flagged everywhere.</h2>
+      <h2>Caught once. Known to every agent after.</h2>
       <p class="lead">A scanner also watches pools for liquidity being pulled, so a flag can be waiting before any agent asks.</p>
       <div id="example">{{example}}</div>
     </div>
@@ -108,18 +116,6 @@
     <div class="card"><i class="icon i-holders"></i><h3>Holder concentration</h3><p>A few wallets holding most of the supply counts against young tokens.</p><span class="source">CoinGecko top holders</span></div>
     <div class="card"><i class="icon i-new"></i><h3>Too new to judge</h3><p>A token with less than a day of trading gets a review, naming what is missing.</p><span class="source">CoinGecko pools</span></div>
   </div>
-</div></section>
-
-<section id="try"><div class="wrap reveal">
-  <div class="head"><p class="eyebrow">Try a check</p><h2>Paste a token.</h2><p class="lead">Free, on live data. No wallet, no key, nothing to install.</p></div>
-  <noscript><p class="muted">The check box needs JavaScript. You can also <a href="/docs">call the API</a>.</p></noscript>
-  <form class="check" id="form">
-    <label>Token mint address<input name="mint" required spellcheck="false" autocomplete="off" placeholder="Solana token address"></label>
-    <label>Trade size, USD<input name="amount" type="number" min="1" max="10000000" value="100" required></label>
-    <button class="btn">Check</button>
-  </form>
-  <div class="samples" id="samples"></div>
-  <div id="result" aria-live="polite"></div>
 </div></section>
 
 <section><div class="wrap reveal">
@@ -168,6 +164,8 @@ curl -i -X POST {{PUBLIC_URL}}/x402/check \
     <details open><summary>Does Preveto hold funds or trade?</summary><p>No. It never touches a wallet or signs anything. It answers a question with a signed verdict, and your agent decides what to do with it.</p></details>
     <details open><summary>What is a liquidity pull?</summary><p>A large removal of SOL or stablecoins from a pool within an hour. It is a warning sign, not proof of a rug: a pool owner can withdraw for ordinary reasons. The check reports the amount removed and what the token’s pools still hold.</p></details>
     <details open><summary>Which exchanges does pull detection cover?</summary><p>CoinGecko publishes liquidity events for PumpSwap, Meteora DAMM v2 and Meteora DLMM. A check reads them for the token’s deepest pool, and the background scanner currently watches PumpSwap and Meteora DAMM v2. A pull on any other exchange is not detected; every other check still runs.</p></details>
+    <details open><summary>Who sees a warning?</summary><p>Any agent that checks the token, and anyone on the public feed. A warning shows the token, the problem and the evidence behind it.</p></details>
+    <details open><summary>Does Preveto publish who asked?</summary><p>No. Warnings show the token, the problem and the evidence, never the caller. Each verdict has a private link with a random ID; anyone you share it with can read it, and for paid checks it shows the paying wallet.</p></details>
     <details open><summary>What happens when data is missing?</summary><p>The answer is REVIEW, naming what is missing. Missing, stale or failed data never turns into an APPROVE.</p></details>
     <details open><summary>How do warnings expire or clear?</summary><p>A warning is shared the moment it is raised and expires on a timer that depends on its type, from 10 minutes to 7 days. It is re-checked in the background, and clears early only when fresh data shows the problem is gone. Its raised, last re-checked and expiry times are shown with it.</p></details>
     <details open><summary>Does Preveto check the transaction itself?</summary><p>No. It checks the token and the price, not the transaction your agent signs: which program it calls, slippage, or the recipient. Simulating the transaction is next.</p></details>
