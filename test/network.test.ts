@@ -156,3 +156,16 @@ test('RECORDED data: a real quote above a fresh market price is declined and fla
   const flag = store.active(at).find(f => f.type === 'quote_above_market')!;
   assert.equal(Date.parse(flag.expiresAt!) - at, 10 * 60_000);
 });
+
+test('every DECLINE and REVIEW carries a notice; an APPROVE does not', async () => {
+  const mk = (make: () => ReturnType<typeof evidence>) => createChecker(key, async () => make(), () => NOW, new FlagStore(null));
+  const review = await mk(() => evidence({ composition: fail() }))({ mint: MINT });
+  assert.equal(review.verdict, 'REVIEW');
+  assert.match(review.notice!, /couldn’t confirm everything this trade needs.*not a warning about the token/);
+  const decline = await mk(noSell)({ mint: MINT });
+  assert.match(decline.notice!, /advises against making this trade now/);
+  const approve = await mk(() => evidence())({ mint: MINT });
+  assert.equal(approve.verdict, 'APPROVE');
+  assert.equal(approve.notice, undefined);
+  assert.ok(verifyVerdict(review, key));
+});

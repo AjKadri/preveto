@@ -66,7 +66,7 @@
   "version": 1,
   "verdict": "APPROVE" | "DECLINE" | "REVIEW",
   "source": "fresh" | "network",
-  "notice": "…",               // on every DECLINE: advises against the trade now; not a claim that the token has rugged
+  "notice": "…",               // on every DECLINE (advises against the trade now; not a claim that the token has rugged) and REVIEW (could not confirm everything; not a warning about the token)
   "reraised": ["cannot_sell"],   // only when a fresh check found an expired warning again
   "mint": "…", "amountUsd": 100,
   "checkedAt": "2026-12-14T08:00:00.000Z",

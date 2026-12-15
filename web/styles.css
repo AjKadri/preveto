@@ -228,3 +228,4 @@ form.check{grid-template-columns:1fr}
 .hero-note{margin-top:14px;font-size:14px}
 #result:not(:empty)+#latest{display:none}
 #result{margin-bottom:16px}
+.i-tx{--i:url(https://cdn.jsdelivr.net/npm/lucide-static@0.460.0/icons/file-check.svg)}
