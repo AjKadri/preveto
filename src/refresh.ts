@@ -4,6 +4,7 @@ import { T } from './config.ts';
 import { issuerOf } from './issuers.ts';
 import { removedUsd, type FlagEvent, type FlagStore, type FlagType } from './flags.ts';
 import { MIN_PULL_USD, composition, pulledPct, trustedHeld } from './pull.ts';
+import { loadPrices } from './majors.ts';
 import { coingecko, jupiter } from './upstream.ts';
 import { USDC, USDT } from './config.ts';
 import type { Check, Fetched } from './types.ts';
@@ -55,6 +56,7 @@ export function createRefresher(store: FlagStore, up: Upstream = live, clock = D
   /** Pulls and drained pools: is the money back? Read in batches to keep the data budget small. */
   async function reserveOutcomes(flags: FlagEvent[]): Promise<Map<string, Outcome>> {
     const out = new Map<string, Outcome>(flags.map(f => [f.id, UNKNOWN]));
+    await loadPrices(clock()).catch(() => null); // major assets are valued at CoinGecko's coin price
     const top = new Map<string, string>();
     for (const mints of chunks([...new Set(flags.map(f => f.mint))])) {
       const r = await up.topPools(mints);

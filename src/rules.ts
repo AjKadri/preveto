@@ -49,7 +49,8 @@ export function evaluate(e: Evidence, now: number, sim?: Simulation): Omit<Verdi
   const info = e.info.ok ? e.info.data : null;
   const pools = e.pools.ok ? trustedPools(e.pools.data, e.mint) : [];
   const every = e.pools.ok ? allPools(e.pools.data, e.mint) : [];
-  const ranked = byRealDepth(pools, e.composition, e.mint);
+  const prices = e.majorPrices?.ok ? e.majorPrices.data : {};
+  const ranked = byRealDepth(pools, e.composition, e.mint, prices);
   const deep = ranked[0];
   const ageDays = deep?.created ? (now - deep.created) / 86_400_000 : null;
   const established = !!deep && deep.real >= T.establishedDepthUsd && ageDays !== null && ageDays > T.establishedAgeDays;
@@ -83,7 +84,7 @@ export function evaluate(e: Evidence, now: number, sim?: Simulation): Omit<Verdi
     // A trusted pool whose reserves could not be read may hold the liquidity: unknown is not zero.
     const unread = pools.filter(p => !ranked.some(r => r.address === p.address)).length;
     const note = unread ? `; ${unread} other trusted pool${unread > 1 ? 's' : ''} could not be read` : '';
-    add('depth_floor', deep.real < T.minDepthUsd ? (unread ? 'review' : 'decline') : 'pass', `deepest ${unread ? 'readable ' : ''}trusted pool holds ${usd(deep.real)} in SOL and stablecoins (${deep.dex})${note}`, round(deep.real), T.minDepthUsd, e.composition);
+    add('depth_floor', deep.real < T.minDepthUsd ? (unread ? 'review' : 'decline') : 'pass', `deepest ${unread ? 'readable ' : ''}trusted pool holds ${usd(deep.real)} in SOL, stablecoins and major assets (${deep.dex})${note}`, round(deep.real), T.minDepthUsd, e.composition);
     const share = deep.real > 0 ? Math.min(100, (e.amountUsd / deep.real) * 100) : 100;
     add('trade_vs_depth', share > T.maxPoolSharePct ? (unread ? 'review' : 'decline') : 'pass', `trade is ${round(share)}% of the SOL and stablecoins in the deepest ${unread ? 'readable ' : ''}pool${note}`, round(share), T.maxPoolSharePct, e.composition);
   }
@@ -91,10 +92,10 @@ export function evaluate(e: Evidence, now: number, sim?: Simulation): Omit<Verdi
   // Liquidity pulls
   const events = Object.entries(e.liquidity);
   const tracked = events.filter(([, f]) => f.ok);
-  const net = tracked.reduce((s, [, f]) => s + netTrustedRemoved(f.data, now, e.mint), 0);
+  const net = tracked.reduce((s, [, f]) => s + netTrustedRemoved(f.data, now, e.mint, prices), 0);
   // Measured against the SOL and stablecoins still held by every trusted pool, not by the token's own pricing.
   const others = pools.map(p => p.address).filter(a => !tracked.some(([t]) => t === a));
-  const held = net > 0 && e.composition?.ok ? trustedHeld(e.composition.data, e.mint, others) : null;
+  const held = net > 0 && e.composition?.ok ? trustedHeld(e.composition.data, e.mint, others, prices) : null;
   const pulled = held === null ? 0 : pulledPct(net, held);
   const main = deep ? e.liquidity[deep.address] : undefined;
   if (net > 0 && held === null) add('liquidity_pull', 'review', 'liquidity was removed, but the pools’ SOL and stablecoin reserves could not be read', null, T.maxPullPct, e.composition);

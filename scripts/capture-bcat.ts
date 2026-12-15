@@ -11,4 +11,4 @@ if (evidence.info.ok) evidence.info.data = { ...evidence.info.data, description:
 for (const t of Object.values(evidence.trades)) if (t.ok) t.data = t.data.slice(0, 20);
 const v = evaluate(evidence, Date.parse(recordedAt));
 console.log(v.verdict, v.reasons.join(), v.checks.filter(c => /depth|impact|sell_route|market_quote/.test(c.id)).map(c => `${c.id}:${c.status} ${c.message}`));
-writeFileSync('test/fixtures/bcat-recorded.json', JSON.stringify({ recordedAt, evidence }) + '\n');
+writeFileSync(`test/fixtures/${process.argv[2] ?? 'bcat-recorded.json'}`, JSON.stringify({ recordedAt, evidence }) + '\n');
