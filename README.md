@@ -78,4 +78,15 @@ Token authorities, pool depth, trades, liquidity events and top holders come fro
 ## How Solana is used
 Paid checks settle in USDC on Solana mainnet over x402: the caller signs a transfer, a facilitator submits it, and the transaction signature is stored in the signed verdict. First settled payment: [32a9Mw…n9kg](https://solscan.io/tx/32a9MwrMdPjfXZCsf42GdUwXTuCRLbdzaq3d3mA9DNuFDkRhgvU5G3kghhSAjqQd8n2HPm9py5BrAomxv7Bmn9kg), made by a test buyer (`scripts/x402-pay.ts`) on 15 December 2026. Jupiter quotes show what a trade would really pay. Mint authorities and stake pools are read on-chain. Batches of flag records are fingerprinted in Memo transactions, so history cannot be quietly changed.
 
+## What's next
+- Transaction simulation: check the transaction an agent is about to sign (the program it calls, slippage, the recipient), not only the token and the price.
+- Any-to-any swaps, not only buys of a token with SOL or a stablecoin.
+- Alerts for tokens an agent already holds: a webhook when a held token is flagged.
+- Stricter limits set by the agent, for example a lower price-impact ceiling.
+- More chains.
+- Own reserve tracking where CoinGecko has no liquidity events.
+- Wider scanner coverage across more exchanges.
+- Open rules, with independent co-signers on verdicts.
+- A fallback payment service for x402, so paid checks do not depend on one facilitator.
+
 Deploying: see [deploy/README.md](deploy/README.md).

@@ -7,6 +7,7 @@ import { canonical, signVerdict } from './sign.ts';
 import { FlagStore, shownChecks, type FlagEvent } from './flags.ts';
 import type { Check, SignedVerdict, Verdict } from './types.ts';
 
+export const DECLINE_NOTICE = 'Preveto advises against making this trade now. It doesn’t mean the token has rugged.';
 export class BadRequest extends Error {}
 export interface CheckRequest { mint: string; amountUsd: number; quoteOutAmount?: string; fresh?: boolean }
 
@@ -21,7 +22,7 @@ export function parseRequest(body: any): CheckRequest {
 
 export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null), onServed: (fromNetwork: boolean, ms: number) => void = () => {}, verdicts = createVerdictStore(), onFlagsServed: (flags: FlagEvent[]) => void = () => {}) {
   const issue = (body: Omit<Verdict, 'id'>): SignedVerdict => {
-    const signed = signVerdict({ ...body, id: randomBytes(9).toString('base64url') }, key);
+    const signed = signVerdict({ ...body, ...(body.verdict === 'DECLINE' ? { notice: DECLINE_NOTICE } : {}), id: randomBytes(9).toString('base64url') }, key);
     verdicts.save(signed);
     return signed;
   };

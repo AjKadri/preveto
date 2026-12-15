@@ -1,5 +1,5 @@
 import { liveFeed } from '/live.js';
-import { $, h, api, fill, chip, ext, short, attribution, checkForm, samples, say, day, SOURCE_NAMES, CHECK_NAMES, TYPE_NAMES } from '/ui.js';
+import { $, h, api, fill, chip, ext, short, DECLINE_NOTICE, attribution, checkForm, samples, say, day, SOURCE_NAMES, CHECK_NAMES, TYPE_NAMES } from '/ui.js';
 
 const linked = location.pathname.match(/^\/app\/v\/([A-Za-z0-9_-]{8,32})$/)?.[1];
 const view = linked ? 'one' : location.pathname === '/app/feed' ? 'feed' : location.pathname === '/app/verify' ? 'verify' : 'check';
@@ -21,7 +21,7 @@ function fullVerdict(v, ms) {
   return [
     h('div', { class: 'panel' },
       h('div', { class: 'row' }, chip(v.verdict, 'big'), h('span', { class: 'mono wrapany' }, v.mint)),
-      h('div', {}, h('p', {}, summary)),
+      h('div', {}, h('p', {}, summary), v.verdict === 'DECLINE' && h('p', { class: 'muted' }, v.notice ?? DECLINE_NOTICE)),
       h('div', { class: 'row' },
         h('span', { class: 'mono muted' }, v.network ? `Source: network · served from a flag raised by ${v.network.flags.map(f => `${SOURCE_NAMES[f.detectedBy]}, ${day(f.flaggedAt)}`).join('; ')}` : `Source: fresh${v.reraised ? ` · re-raised (${v.reraised.map(t => TYPE_NAMES[t] ?? t).join(', ')}: an expired warning, found again)` : ''} · $${v.amountUsd} · ${day(v.checkedAt)}${ms ? ` · ${ms} ms` : ''}`),
         attribution()),

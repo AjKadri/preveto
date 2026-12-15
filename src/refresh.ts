@@ -37,6 +37,18 @@ const chunks = <X>(list: X[]) => Array.from({ length: Math.ceil(list.length / BA
 const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 const flaggedPool = (f: FlagEvent) => f.checks.flatMap(c => [c.message.match(/from pool (\w+)$/)?.[1], c.source?.match(/pools\/(\w+)\/liquidity_events/)?.[1]]).find(Boolean);
 
+/** The live-quote test: a $100 buy that barely moves the price, and a $1 position that sells straight back. Null when it cannot be told. */
+export async function quotesAgree(up: Pick<Upstream, 'quote'>, mint: string): Promise<{ impactPct: number; sellBackPct: number; fetched: Fetched } | null> {
+  const pay = mint === USDC ? USDT : USDC;
+  const [small, full] = await Promise.all([up.quote(pay, mint, '1000000'), up.quote(pay, mint, '100000000')]);
+  const s = Number(small.data?.outAmount), f = Number(full.data?.outAmount);
+  if (!small.ok || !full.ok || !(s > 0) || !(f > 0)) return null;
+  const sell = await up.quote(mint, pay, small.data.outAmount);
+  if (!sell.ok || !(Number(sell.data?.outAmount) > 0)) return null;
+  const impactPct = Math.max(0, (s / 1 / (f / 100) - 1) * 100);
+  return impactPct <= T.maxImpactPct ? { impactPct: Number(impactPct.toFixed(2)), sellBackPct: Number(((Number(sell.data.outAmount) / 1_000_000) * 100).toFixed(1)), fetched: sell } : null;
+}
+
 export function createRefresher(store: FlagStore, up: Upstream = live, clock = Date.now) {
   const busy = new Set<string>(), tried = new Map<string, number>();
 
@@ -109,6 +121,12 @@ export function createRefresher(store: FlagStore, up: Upstream = live, clock = D
     try {
       const outcomes = await reserveOutcomes(todo.filter(f => f.type === 'liquidity_pulled' || f.type === 'drained_pool'));
       for (const f of todo) if (!outcomes.has(f.id)) outcomes.set(f.id, await single(f));
+      // A drained-pool warning that live quotes contradict is not kept: unknown or low depth with a $100 buy
+      // at low impact and a $1 sell-back means CoinGecko's pool data is what is in doubt.
+      for (const f of todo.filter(x => x.type === 'drained_pool' && outcomes.get(x.id)!.state !== 'gone')) {
+        const q = await quotesAgree(up, f.mint).catch(() => null);
+        if (q) outcomes.set(f.id, gone('depth_floor', `re-checked: CoinGecko pool data disagrees with live quotes; a $100 buy has ${q.impactPct}% price impact and a $1 position sells back at ${q.sellBackPct}%`, q.impactPct, T.maxImpactPct, q.fetched));
+      }
       const checked: string[] = [];
       for (const f of todo) {
         const o = outcomes.get(f.id)!;

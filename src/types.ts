@@ -39,6 +39,8 @@ export interface Verdict {
   source: 'fresh' | 'network';
   /** Warning types that had expired and that this fresh check raised again. */
   reraised?: string[];
+  /** On every DECLINE: what the verdict does and does not say. */
+  notice?: string;
   requestHash: string;
   mint: string;
   amountUsd: number;

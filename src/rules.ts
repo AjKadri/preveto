@@ -78,9 +78,12 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'servic
     add('depth_floor', 'review', `${why}, depth unknown`, null, T.minDepthUsd, pools.length ? e.composition : e.pools);
     add('trade_vs_depth', 'review', 'pool depth unknown', null, T.maxPoolSharePct, e.pools);
   } else {
-    add('depth_floor', deep.real < T.minDepthUsd ? 'decline' : 'pass', `deepest trusted pool holds ${usd(deep.real)} in SOL and stablecoins (${deep.dex})`, round(deep.real), T.minDepthUsd, e.composition);
+    // A trusted pool whose reserves could not be read may hold the liquidity: unknown is not zero.
+    const unread = pools.filter(p => !ranked.some(r => r.address === p.address)).length;
+    const note = unread ? `; ${unread} other trusted pool${unread > 1 ? 's' : ''} could not be read` : '';
+    add('depth_floor', deep.real < T.minDepthUsd ? (unread ? 'review' : 'decline') : 'pass', `deepest ${unread ? 'readable ' : ''}trusted pool holds ${usd(deep.real)} in SOL and stablecoins (${deep.dex})${note}`, round(deep.real), T.minDepthUsd, e.composition);
     const share = deep.real > 0 ? Math.min(100, (e.amountUsd / deep.real) * 100) : 100;
-    add('trade_vs_depth', share > T.maxPoolSharePct ? 'decline' : 'pass', `trade is ${round(share)}% of the SOL and stablecoins in the deepest pool`, round(share), T.maxPoolSharePct, e.composition);
+    add('trade_vs_depth', share > T.maxPoolSharePct ? (unread ? 'review' : 'decline') : 'pass', `trade is ${round(share)}% of the SOL and stablecoins in the deepest ${unread ? 'readable ' : ''}pool${note}`, round(share), T.maxPoolSharePct, e.composition);
   }
 
   // Liquidity pulls
@@ -178,6 +181,12 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'servic
     const missing = checks.filter(c => c.status === 'review' || c.status === 'not_available').map(c => c.id);
     if (hours < T.tooNewHours) add('token_age', 'review', `too new to judge: oldest pool is ${hours}h old${missing.length ? `; missing or unconfirmed: ${missing.join(', ')}` : ''}`, hours, T.tooNewHours, e.pools);
     else add('token_age', 'pass', `trading for at least ${Math.floor(hours / 24)} days`, hours, T.tooNewHours, e.pools);
+  }
+
+  // Pool data that disagrees with live quotes is not enough to decline: a $100 buy that barely moves the price
+  // and a small position that sells straight back say the liquidity is there, wherever CoinGecko puts it.
+  if (checks.find(c => c.id === 'price_impact')?.status === 'pass' && checks.find(c => c.id === 'sell_route')?.status === 'pass') {
+    for (const c of checks) if ((c.id === 'depth_floor' || c.id === 'trade_vs_depth') && c.status === 'decline') { c.status = 'review'; c.message = `CoinGecko pool data disagrees with live quotes (${c.message})`; }
   }
 
   const declined = checks.filter(c => c.status === 'decline'), review = checks.filter(c => c.status === 'review');

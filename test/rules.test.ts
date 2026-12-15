@@ -55,8 +55,12 @@ test('price impact comes from two quotes, not the Jupiter field', () => {
 });
 
 test('trade size against pool depth, and the absolute floor', () => {
+  // When the live quotes also look bad, depth declines; when they look fine, CoinGecko's pool data is what is in doubt.
+  const thin = { quote: ok({ inAmount: '100000000', outAmount: '40000000' }) };
   assert.equal(statusOf(run(evidence({ amountUsd: 2000 })), 'trade_vs_depth'), 'decline');
-  assert.equal(statusOf(run(evidence({ pools: ok([pool('P1', 800, 10)]) })), 'depth_floor'), 'decline');
+  assert.equal(statusOf(run(evidence({ pools: ok([pool('P1', 800, 10)]), ...thin })), 'depth_floor'), 'decline');
+  assert.equal(statusOf(run(evidence({ amountUsd: 2000, quote: ok({ inAmount: '2000000000', outAmount: '1990000000' }) })), 'trade_vs_depth'), 'review');
+  assert.equal(statusOf(run(evidence({ pools: ok([pool('P1', 800, 10)]) })), 'depth_floor'), 'review');
 });
 
 test('a huge pool against an untrusted token does not make a token established', () => {

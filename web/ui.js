@@ -43,6 +43,8 @@ export const attribution = () => h('a', { class: 'attr', href: 'https://www.coin
 export const ext = (href, text) => h('a', { href, rel: 'noopener', target: '_blank' }, text);
 
 /** The compact verdict card. */
+export const DECLINE_NOTICE = 'Preveto advises against making this trade now. It doesn’t mean the token has rugged.';
+
 export function verdictCard(v, { note } = {}) {
   // Problems first; an approval leads with the checks that matter most to a buyer.
   const problems = v.checks.filter(c => c.status === 'decline' || c.status === 'review');
@@ -50,6 +52,7 @@ export function verdictCard(v, { note } = {}) {
   const top = problems.length ? problems.slice(0, 4) : key.map(id => v.checks.find(c => c.id === id)).filter(Boolean);
   return h('div', { class: 'panel' },
     h('div', { class: 'row' }, chip(v.verdict, 'big'), h('span', { class: 'mono' }, short(v.mint))),
+    v.verdict === 'DECLINE' && h('p', { class: 'muted notice' }, DECLINE_NOTICE),
     h('ul', { class: 'reasons' }, top.map(c => h('li', {}, chip(c.status), h('span', {}, v.network ? say(c.message) : c.message)))),
     h('div', { class: 'row' }, h('span', { class: 'mono muted' }, note ?? (v.network ? 'from the network, no new lookups' : 'fresh check')), attribution()),
     v.id && h('div', {}, h('a', { href: `/app/v/${v.id}` }, 'Permanent link to this verdict: every check, source and signature')));

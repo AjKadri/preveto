@@ -170,6 +170,7 @@ curl -i -X POST {{PUBLIC_URL}}/x402/check \
     <details open><summary>Which exchanges does pull detection cover?</summary><p>CoinGecko publishes liquidity events for PumpSwap, Meteora DAMM v2 and Meteora DLMM. A check reads them for the token’s deepest pool, and the background scanner currently watches PumpSwap and Meteora DAMM v2. A pull on any other exchange is not detected; every other check still runs.</p></details>
     <details open><summary>What happens when data is missing?</summary><p>The answer is REVIEW, naming what is missing. Missing, stale or failed data never turns into an APPROVE.</p></details>
     <details open><summary>How do warnings expire or clear?</summary><p>A warning is shared the moment it is raised and expires on a timer that depends on its type, from 10 minutes to 7 days. It is re-checked in the background, and clears early only when fresh data shows the problem is gone. Its raised, last re-checked and expiry times are shown with it.</p></details>
+    <details open><summary>Does Preveto check the transaction itself?</summary><p>No. It checks the token and the price, not the transaction your agent signs: which program it calls, slippage, or the recipient. Simulating the transaction is next.</p></details>
     <details open><summary>Is this financial advice?</summary><p>No. Preveto checks facts about a token and a quote. It does not recommend buying or selling anything.</p></details>
   </div>
 </div></section>

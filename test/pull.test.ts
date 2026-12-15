@@ -49,7 +49,8 @@ const check = (v: ReturnType<typeof evaluate>, id: string) => v.checks.find(c =>
 
 test('an inflated pool that looked deep by its total no longer passes, and is never "established"', () => {
   // $453M "reserve", $20 of SOL, 400 days old. Under the two-sided rule this was deep and established.
-  const v = evaluate(evidence({ pools: ok([pool('P1', 453_000_000, 400)]), composition: ok([reserves('P1', 20, 453_000_000)]) }), NOW);
+  const thin = { quote: ok({ inAmount: '100000000', outAmount: '40000000' }) }; // the live quote is bad too
+  const v = evaluate(evidence({ pools: ok([pool('P1', 453_000_000, 400)]), composition: ok([reserves('P1', 20, 453_000_000)]), ...thin }), NOW);
   assert.equal(check(v, 'depth_floor').status, 'decline');
   assert.equal(check(v, 'trade_vs_depth').status, 'decline');
   assert.equal(v.established.is, false);
@@ -88,4 +89,34 @@ test('a deep but young pool with an active mint authority is declined; depth alo
   const old = judge(31);
   assert.equal(old.established.is, true);
   assert.equal(old.verdict, 'REVIEW');
+});
+
+const bcat = JSON.parse(readFileSync(new URL('./fixtures/bcat-recorded.json', import.meta.url), 'utf8'));
+
+test('RECORDED BfYb7sdw: liquidity in a WBTC-paired pool is not read; live quotes disagree, so REVIEW and no drained_pool flag', async () => {
+  const { FlagStore } = await import('../src/flags.ts');
+  const now = Date.parse(bcat.recordedAt);
+  // The deepest pool (about $32k) is paired with WBTC, which is not one of the money sides we count.
+  const wbtc = bcat.evidence.pools.data.find((p: any) => p.attributes.address === 'D7CrHftnEq3JtXpjYy3LecWYaDp514vEEH7NUUnpxay9');
+  assert.ok(Number(wbtc.attributes.reserve_in_usd) > 30_000);
+  const v = evaluate(bcat.evidence, now);
+  assert.equal(check(v, 'price_impact').status, 'pass');
+  assert.equal(check(v, 'sell_route').status, 'pass');
+  for (const id of ['depth_floor', 'trade_vs_depth']) {
+    assert.equal(check(v, id).status, 'review', id);
+    assert.match(check(v, id).message, /CoinGecko pool data disagrees with live quotes/);
+  }
+  assert.notEqual(v.verdict, 'DECLINE');
+  assert.deepEqual(new FlagStore(null).record({ ...v, requestHash: 'x' }, now).map(f => f.type), []);
+  // With a bad live quote the same pool data still declines.
+  const bad = evaluate({ ...bcat.evidence, quote: { ...bcat.evidence.quote, data: { inAmount: '100000000', outAmount: '1' } } }, now);
+  assert.equal(check(bad, 'depth_floor').status, 'decline');
+});
+
+test('a trusted pool that cannot be read makes depth unknown, never a decline', () => {
+  const pools = ok([pool('P1', 800, 10), pool('P2', 90_000, 10)]);
+  const v = evaluate(evidence({ pools, composition: ok([reserves('P1', 400)]), quote: ok({ inAmount: '100000000', outAmount: '40000000' }) }), NOW);
+  assert.equal(check(v, 'depth_floor').status, 'review');
+  assert.match(check(v, 'depth_floor').message, /1 other trusted pool could not be read/);
+  assert.equal(check(v, 'trade_vs_depth').status, 'review');
 });
