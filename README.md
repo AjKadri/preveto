@@ -8,7 +8,7 @@ Built for Long Tail (CoinGecko API × Superteam), AI Agents track.
 
 **Live: https://preveto.ajkadri.dev** · free to try, no wallet, no key. [Feed](https://preveto.ajkadri.dev/app/feed) · [Docs](https://preveto.ajkadri.dev/docs)
 
-**Video:** link to be added
+**Video:** https://youtu.be/9mb1euD94r0
 
 [Powered by CoinGecko API](https://www.coingecko.com/en/api)
 
