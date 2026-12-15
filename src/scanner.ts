@@ -1,6 +1,7 @@
 // Watches liquidity events on the DEXes that publish them and turns real pulls into network flags.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { TRUSTED_QUOTES, T } from './config.ts';
+import { loadPrices } from './majors.ts';
 import { MIN_PULL_USD, composition, netTrustedRemoved, pulledPct, trustedHeld } from './pull.ts';
 import { trustedPools } from './pools.ts';
 import { coingecko } from './upstream.ts';
@@ -35,6 +36,7 @@ export function startScanner(store: FlagStore, { callsPerMin = 15, maxPools = 10
   }
 
   async function confirm(w: Watched, events: any[], source: string, fetched_at: string) {
+    await loadPrices().catch(() => null); // major assets are valued at CoinGecko's coin price
     const now = Date.now();
     const trustedUsd = netTrustedRemoved(events, now, w.mint);
     if (trustedUsd < MIN_PULL_USD) return;

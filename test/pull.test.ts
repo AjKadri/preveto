@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { netTrustedRemoved, pulledPct, trustedHeld } from '../src/pull.ts';
+import { netTrustedRemoved, pulledPct, realDepth, trustedHeld } from '../src/pull.ts';
 import { evaluate } from '../src/rules.ts';
 import { MINT, NOW, evidence, fail, liquidity, ok, pool, reserves } from './helpers.ts';
 
@@ -93,7 +93,7 @@ test('a deep but young pool with an active mint authority is declined; depth alo
 
 const bcat = JSON.parse(readFileSync(new URL('./fixtures/bcat-recorded.json', import.meta.url), 'utf8'));
 
-test('RECORDED BfYb7sdw: liquidity in a WBTC-paired pool is not read; live quotes disagree, so REVIEW and no drained_pool flag', async () => {
+test('RECORDED BfYb7sdw (before majors were counted): the WBTC pool cannot be valued, so depth is unknown and REVIEW; no drained_pool flag', async () => {
   const { FlagStore } = await import('../src/flags.ts');
   const now = Date.parse(bcat.recordedAt);
   // The deepest pool (about $32k) is paired with WBTC, which is not one of the money sides we count.
@@ -102,15 +102,13 @@ test('RECORDED BfYb7sdw: liquidity in a WBTC-paired pool is not read; live quote
   const v = evaluate(bcat.evidence, now);
   assert.equal(check(v, 'price_impact').status, 'pass');
   assert.equal(check(v, 'sell_route').status, 'pass');
-  for (const id of ['depth_floor', 'trade_vs_depth']) {
-    assert.equal(check(v, id).status, 'review', id);
-    assert.match(check(v, id).message, /CoinGecko pool data disagrees with live quotes/);
-  }
+  for (const id of ['depth_floor', 'trade_vs_depth']) assert.equal(check(v, id).status, 'review', id);
+  assert.match(check(v, 'depth_floor').message, /could not be read/);
   assert.notEqual(v.verdict, 'DECLINE');
   assert.deepEqual(new FlagStore(null).record({ ...v, requestHash: 'x' }, now).map(f => f.type), []);
-  // With a bad live quote the same pool data still declines.
+  // Unknown depth stays unknown even when the live quote is bad: REVIEW, never DECLINE.
   const bad = evaluate({ ...bcat.evidence, quote: { ...bcat.evidence.quote, data: { inAmount: '100000000', outAmount: '1' } } }, now);
-  assert.equal(check(bad, 'depth_floor').status, 'decline');
+  assert.equal(check(bad, 'depth_floor').status, 'review');
 });
 
 test('a trusted pool that cannot be read makes depth unknown, never a decline', () => {
@@ -119,4 +117,27 @@ test('a trusted pool that cannot be read makes depth unknown, never a decline', 
   assert.equal(check(v, 'depth_floor').status, 'review');
   assert.match(check(v, 'depth_floor').message, /1 other trusted pool could not be read/);
   assert.equal(check(v, 'trade_vs_depth').status, 'review');
+});
+
+const majors = JSON.parse(readFileSync(new URL('./fixtures/bcat-majors-recorded.json', import.meta.url), 'utf8'));
+
+test('RECORDED BfYb7sdw with major assets counted: the WBTC pool is valued at CoinGecko\'s coin price, never the pool\'s', () => {
+  const now = Date.parse(majors.recordedAt), wbtc = '3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh';
+  const v = evaluate(majors.evidence, now);
+  assert.equal(check(v, 'depth_floor').status, 'pass');
+  assert.ok(majors.evidence.majorPrices.data[wbtc] > 1000);
+  const depth = check(v, 'depth_floor').value as number;
+  assert.ok(depth > 10_000 && depth < 40_000, String(depth));
+  assert.notEqual(v.verdict, 'DECLINE');
+  // The pool's own USD figures are ignored for a major asset: inflating them changes nothing.
+  const inflated = structuredClone(majors.evidence);
+  for (const row of inflated.composition.data) for (const k of ['base_token_liquidity_usd', 'quote_token_liquidity_usd']) if (row.attributes[k] !== null) row.attributes[k] = '999999999';
+  const sameDepth = evaluate(inflated, now);
+  // Other pools' SOL side still comes from the composition, so only compare the WBTC pool's own figure.
+  assert.equal(realDepth(inflated.composition.data, majors.evidence.mint, majors.evidence.majorPrices.data).get('D7CrHftnEq3JtXpjYy3LecWYaDp514vEEH7NUUnpxay9'),
+    realDepth(majors.evidence.composition.data, majors.evidence.mint, majors.evidence.majorPrices.data).get('D7CrHftnEq3JtXpjYy3LecWYaDp514vEEH7NUUnpxay9'));
+  void sameDepth;
+  // Without CoinGecko's price the pool cannot be valued: unknown, REVIEW, never DECLINE.
+  const blind = evaluate({ ...majors.evidence, majorPrices: { ok: false, status: 500, data: { error: 'x' }, source: 'x', fetched_at: null } }, now);
+  assert.notEqual(check(blind, 'depth_floor').status, 'decline');
 });

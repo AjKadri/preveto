@@ -130,7 +130,7 @@
     <li>30 requests a minute per caller, and 5,000 checks a day across everyone. Over that you get HTTP 429.</li>
     <li>Trade size from 1 to 10,000,000 USD. Request body up to 64 KB.</li>
     <li>The same request within 30 seconds returns the same verdict.</li>
-    <li>Pool depth counts only the SOL, stablecoin or JitoSOL in a pool: a pool declines under $500 of it, a trade declines over 4% of it, and a token is established from $50,000 of it in a pool older than 30 days.</li>
+    <li>Pool depth counts only the real-money side of a pool: SOL, stablecoins, JitoSOL and large assets (WBTC, cbBTC, WETH, mSOL, bSOL, jupSOL, INF), the large assets valued at CoinGecko’s aggregated coin price, never the pool’s own price. A pool whose real side cannot be read or valued makes depth unknown (REVIEW), and a depth decline that live quotes contradict is a REVIEW too: a pool declines under $500 of it, a trade declines over 4% of it, and a token is established from $50,000 of it in a pool older than 30 days.</li>
     <li>One re-check per token per minute.</li>
     <li>Rules catch known patterns, not every bad trade. An approval is not financial advice.</li>
   </ul>

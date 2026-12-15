@@ -11,6 +11,7 @@ export interface Evidence {
   coinPrice?: Fetched;       // only for tokens CoinGecko lists
   trades: Record<string, Fetched>;
   liquidity: Record<string, Fetched>;
+  majorPrices?: Fetched;     // CoinGecko coin prices of the large assets that count as real money, by mint
   composition?: Fetched;     // both sides of each trusted pool, for judging pulls
   quoteSmall: Fetched;
   quote: Fetched;
