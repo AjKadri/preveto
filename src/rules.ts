@@ -36,7 +36,10 @@ export function marketPrice(e: Evidence): { price: number; at: number; basis: st
   return best;
 }
 
-export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution'> {
+/** Every check a full run makes, in order. A network answer lists those it did not run. */
+export const CHECK_IDS = ['token_data', 'mint_authority', 'freeze_authority', 'depth_floor', 'trade_vs_depth', 'liquidity_pull', 'price_impact', 'market_price', 'quote_vs_market', 'market_quote', 'sell_route', 'honeypot', 'holder_concentration', 'anomalous_trades', 'token_age'];
+
+export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution' | 'source'> {
   const checks: Check[] = [];
   const add = (id: string, status: Status, message: string, value: Check['value'], threshold: Check['threshold'], f?: Fetched) =>
     checks.push({ id, status, message, value, threshold, source: f?.source ?? null, fetched_at: f?.fetched_at ?? null });

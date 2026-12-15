@@ -2,10 +2,10 @@ import { createHash, randomBytes, type KeyObject } from 'node:crypto';
 import { createVerdictStore } from './verdicts.ts';
 import { ATTRIBUTION, DEFAULT_AMOUNT_USD, FRESHNESS_MS, SERVICE_NAME } from './config.ts';
 import { collect } from './collect.ts';
-import { evaluate } from './rules.ts';
+import { CHECK_IDS, evaluate } from './rules.ts';
 import { canonical, signVerdict } from './sign.ts';
 import { FlagStore, shownChecks, type FlagEvent } from './flags.ts';
-import type { SignedVerdict, Verdict } from './types.ts';
+import type { Check, SignedVerdict, Verdict } from './types.ts';
 
 export class BadRequest extends Error {}
 export interface CheckRequest { mint: string; amountUsd: number; quoteOutAmount?: string; fresh?: boolean }
@@ -29,21 +29,35 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
 
   /** Answer straight from the network: no upstream calls, the original evidence. */
   function fromFlags(req: CheckRequest, requestHash: string, flags: FlagEvent[]): SignedVerdict {
-    const checks = flags.flatMap(shownChecks);
+    const shown = flags.flatMap(shownChecks);
+    // The answer stops at the declined checks; the rest are listed, so nothing looks skipped by accident.
+    const ran = new Set(shown.map(c => c.id));
+    const skipped: Check[] = CHECK_IDS.filter(id => !ran.has(id)).map(id => ({ id, status: 'not_run', message: 'not run: already declined', value: null, threshold: null, source: null, fetched_at: null }));
+    const checks = [...shown, ...skipped];
     return issue({
-      service: SERVICE_NAME, version: 1, requestHash, attribution: ATTRIBUTION,
+      service: SERVICE_NAME, version: 1, source: 'network', requestHash, attribution: ATTRIBUTION,
       verdict: 'DECLINE', mint: req.mint, amountUsd: req.amountUsd, checkedAt: new Date(clock()).toISOString(),
       established: { is: false, depthUsd: null, ageDays: null, dex: null, pool: null },
-      reasons: [...new Set(checks.map(c => c.id))], checks, network: { flags: flags.map(f => store.describe(f)) },
+      reasons: [...new Set(shown.map(c => c.id))], checks, network: { flags: flags.map(f => store.describe(f)) },
     });
   }
 
   async function run(req: CheckRequest, requestHash: string, record = true): Promise<SignedVerdict> {
-    let body: Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution'>;
+    let body: Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution' | 'source'>;
     try {
       const before = req.fresh ? store.active(clock(), req.mint) : [];
       body = evaluate(await gather(req.mint, req.amountUsd, req.quoteOutAmount), clock());
-      if (record) store.record({ ...body, requestHash }, clock());
+      if (record) {
+        // A warning of this type that had expired, raised again by this check, is said to be re-raised.
+        const everFlagged = new Set(store.events.filter(e => e.kind === 'flag' && e.mint === req.mint).map(e => e.type));
+        const open = new Set(store.active(clock(), req.mint).map(f => f.type));
+        const before = store.events.length;
+        const raised = store.record({ ...body, requestHash }, clock()).filter(f => f.seq > before && everFlagged.has(f.type) && !open.has(f.type));
+        if (raised.length) {
+          body.reraised = [...new Set(raised.map(f => f.type))];
+          body.checks.push({ id: 'flag_reraised', status: 'info', message: `re-raised: a ${body.reraised.map(t => t.replaceAll('_', ' ')).join(', ')} warning on this token had expired, and this check found the problem again`, value: body.reraised.length, threshold: null, source: null, fetched_at: null });
+        }
+      }
       if (before.length) {
         // The caller asked past the network. Warnings this check disproves are cleared; the rest are named.
         const { kept } = store.recheck(body, clock());
@@ -60,7 +74,7 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
       };
       recent.delete(requestHash);
     }
-    return issue({ service: SERVICE_NAME, version: 1, requestHash, attribution: ATTRIBUTION, ...body });
+    return issue({ service: SERVICE_NAME, version: 1, source: 'fresh', requestHash, attribution: ATTRIBUTION, ...body });
   }
 
   const rechecked = new Map<string, number>();

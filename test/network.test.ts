@@ -30,8 +30,25 @@ test("one caller's decline protects the next, with the same evidence and no new 
   assert.equal(n.calls(), 1);
   assert.equal(b.verdict, 'DECLINE');
   assert.equal(b.network!.flags[0].type, 'cannot_sell');
-  assert.deepEqual(b.checks, a.checks.filter(c => c.id === 'sell_route'));
+  assert.deepEqual(b.checks.filter(c => c.status !== 'not_run'), a.checks.filter(c => c.id === 'sell_route'));
+  assert.deepEqual([a.source, b.source], ['fresh', 'network']);
+  // The network answer stops at the decline and lists everything it did not run.
+  const skipped = b.checks.filter(c => c.status === 'not_run');
+  assert.equal(skipped.length, a.checks.filter(c => !['sell_route', 'flag_reraised'].includes(c.id)).length);
+  assert.ok(skipped.every(c => c.message === 'not run: already declined' && c.value === null && c.source === null));
   assert.ok(verifyVerdict(b, key));
+});
+
+test('a fresh check that finds an expired warning again says it re-raised it', async () => {
+  const n = setup();
+  const first = await n.check({ mint: MINT });
+  assert.equal(first.reraised, undefined);
+  n.wait(3 * 3_600_000 + 60_000); // the cannot_sell warning has expired
+  const again = await n.check({ mint: MINT });
+  assert.equal(again.source, 'fresh');
+  assert.deepEqual(again.reraised, ['cannot_sell']);
+  assert.match(again.checks.find(c => c.id === 'flag_reraised')!.message, /re-raised/);
+  assert.ok(verifyVerdict(again, key));
 });
 
 test("a flag is never raised from the caller's trade size or own quote", async () => {

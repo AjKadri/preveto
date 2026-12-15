@@ -86,7 +86,7 @@ svg.cubes{width:100%;height:auto;display:block}
 .chip.DECLINE,.chip.decline,.chip.active{color:var(--decline)}
 .chip.REVIEW,.chip.review{color:#9a6200}
 .chip.APPROVE,.chip.pass,.chip.cleared{color:#1d7a4d}
-.chip.info,.chip.not_available,.chip.expired{color:var(--muted)}
+.chip.info,.chip.not_available,.chip.not_run,.chip.expired{color:var(--muted)}
 .chip.big{font-size:16px;padding:10px 14px;color:#fff;border:0}
 .chip.big.DECLINE{background:var(--decline)}
 .chip.big.REVIEW{background:var(--review);color:var(--ink)}

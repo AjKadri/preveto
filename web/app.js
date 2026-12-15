@@ -23,7 +23,7 @@ function fullVerdict(v, ms) {
       h('div', { class: 'row' }, chip(v.verdict, 'big'), h('span', { class: 'mono wrapany' }, v.mint)),
       h('div', {}, h('p', {}, summary)),
       h('div', { class: 'row' },
-        h('span', { class: 'mono muted' }, v.network ? `Served from a network flag raised by ${v.network.flags.map(f => `${SOURCE_NAMES[f.detectedBy]}, ${day(f.flaggedAt)}`).join('; ')}` : `Fresh check · $${v.amountUsd} · ${day(v.checkedAt)}${ms ? ` · ${ms} ms` : ''}`),
+        h('span', { class: 'mono muted' }, v.network ? `Source: network · served from a flag raised by ${v.network.flags.map(f => `${SOURCE_NAMES[f.detectedBy]}, ${day(f.flaggedAt)}`).join('; ')}` : `Source: fresh${v.reraised ? ` · re-raised (${v.reraised.map(t => TYPE_NAMES[t] ?? t).join(', ')}: an expired warning, found again)` : ''} · $${v.amountUsd} · ${day(v.checkedAt)}${ms ? ` · ${ms} ms` : ''}`),
         attribution()),
       v.network && h('div', {}, v.network.flags.map(f => h('p', { class: 'mono muted' }, `${TYPE_NAMES[f.type]}: raised ${day(f.flaggedAt)} · last re-checked ${f.lastCheckedAt ? day(f.lastCheckedAt) : 'at the time it was raised'} · expires ${day(f.expiresAt)}`)),
         h('p', { class: 'muted' }, 'Expiry never approves a token: the next caller gets a full check.'))),

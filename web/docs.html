@@ -64,6 +64,8 @@
   "service": "Preveto",
   "version": 1,
   "verdict": "APPROVE" | "DECLINE" | "REVIEW",
+  "source": "fresh" | "network",
+  "reraised": ["cannot_sell"],   // only when a fresh check found an expired warning again
   "mint": "…", "amountUsd": 100,
   "checkedAt": "2026-12-14T08:00:00.000Z",
   "requestHash": "…",
@@ -71,7 +73,7 @@
   "reasons": ["sell_route"],
   "checks": [{
     "id": "sell_route",
-    "status": "pass" | "decline" | "review" | "info" | "not_available",
+    "status": "pass" | "decline" | "review" | "info" | "not_available" | "not_run",
     "message": "…", "value": "…", "threshold": "…",
     "source": "…", "fetched_at": "…"
   }],
@@ -80,6 +82,7 @@
   "attribution": { "text": "Powered by CoinGecko API", "url": "https://www.coingecko.com/en/api" },
   "signature": { "alg": "ed25519", "publicKey": "…", "value": "…" }
 }</pre>
+  <p><code>source</code> says where the answer came from: <code>fresh</code> is a full check made now, <code>network</code> is a warning already shared. A network answer stops at the declined checks and lists every other check as <code>not_run</code> with the message “not run: already declined”. If a fresh check finds a problem whose warning had expired, <code>reraised</code> names it.</p>
   <p>Send <code>mint</code> and, if you like, <code>amountUsd</code>, <code>quoteOutAmount</code> and <code>fresh</code> (true skips the shared answer and runs a full check). <code>network</code> appears only when the answer came from a shared flag. The signature covers every field except itself. Each verdict has a page at <code>{{PUBLIC_URL}}/app/v/&lt;id&gt;</code>; anyone with the link can read it.</p>
 
   <h2 id="x402">x402 (paid, no key)</h2>

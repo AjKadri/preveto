@@ -18,7 +18,7 @@ export interface Evidence {
   stakePool?: Fetched;       // only looked up when an authority is active
 }
 
-export type Status = 'pass' | 'decline' | 'review' | 'info' | 'not_available';
+export type Status = 'pass' | 'decline' | 'review' | 'info' | 'not_available' | 'not_run';
 
 export interface Check {
   id: string;
@@ -35,6 +35,10 @@ export interface Verdict {
   version: 1;
   id: string;
   verdict: 'APPROVE' | 'DECLINE' | 'REVIEW';
+  /** Where the answer came from: a full check made now, or a warning already on the network. */
+  source: 'fresh' | 'network';
+  /** Warning types that had expired and that this fresh check raised again. */
+  reraised?: string[];
   requestHash: string;
   mint: string;
   amountUsd: number;
