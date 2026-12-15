@@ -31,6 +31,7 @@ Full docs: https://preveto.ajkadri.dev/docs
 | Call | Does |
 |---|---|
 | `POST /check` `{ "mint", "amountUsd"?, "quoteOutAmount"?, "fresh"? }` | A signed verdict |
+| `POST /x402/check` | The same check, paid per call: 0.005 USDC on Solana mainnet through x402, no key. The verdict carries a `payment` field. See [docs](https://preveto.ajkadri.dev/docs#x402) |
 | `POST /mcp` | The same check as an MCP tool, `preveto_check_trade` |
 | `POST /recheck` `{ "mint" }` | Look again; ends flags that no longer hold |
 | `GET /api/feed` | Flags raised, cleared and expired, with their Solana anchors |
@@ -75,6 +76,6 @@ How to read it: most declined tokens were thin from the start, so a low return o
 Token authorities, pool depth, trades, liquidity events and top holders come from the on-chain endpoints; pool depth and liquidity pulls are judged only on the money side of each pool (SOL, stablecoins or JitoSOL, from pool composition), never on the pool's own price for its token; a liquidity pull is judged only on the SOL and stablecoins that left, against the SOL and stablecoins the token's pools still hold (pool composition); reference prices from the coin price endpoint; known issuers from the RWA endpoints.
 
 ## How Solana is used
-Jupiter quotes show what a trade would really pay. Mint authorities and stake pools are read on-chain. Batches of flag records are fingerprinted in Memo transactions, so history cannot be quietly changed.
+Paid checks settle in USDC on Solana mainnet over x402: the caller signs a transfer, a facilitator submits it, and the transaction signature is stored in the signed verdict. First settled payment: [32a9Mw…n9kg](https://solscan.io/tx/32a9MwrMdPjfXZCsf42GdUwXTuCRLbdzaq3d3mA9DNuFDkRhgvU5G3kghhSAjqQd8n2HPm9py5BrAomxv7Bmn9kg), made by a test buyer (`scripts/x402-pay.ts`) on 15 December 2026. Jupiter quotes show what a trade would really pay. Mint authorities and stake pools are read on-chain. Batches of flag records are fingerprinted in Memo transactions, so history cannot be quietly changed.
 
 Deploying: see [deploy/README.md](deploy/README.md).
