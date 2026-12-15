@@ -45,7 +45,7 @@ export const ext = (href, text) => h('a', { href, rel: 'noopener', target: '_bla
 /** The compact verdict card. */
 export const DECLINE_NOTICE = 'Preveto advises against making this trade now. It doesn’t mean the token has rugged.';
 
-export const REVIEW_NOTICE = 'Preveto couldn’t confirm everything this trade needs. This is not a warning about the token. Try again in a minute.';
+export const REVIEW_NOTICE = 'Preveto can’t confirm this trade is safe to make automatically. It doesn’t mean the token has rugged. Each reason says what is missing.';
 
 export function verdictCard(v, { note } = {}) {
   // Problems first; an approval leads with the checks that matter most to a buyer.

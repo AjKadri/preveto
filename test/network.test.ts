@@ -161,7 +161,7 @@ test('every DECLINE and REVIEW carries a notice; an APPROVE does not', async () 
   const mk = (make: () => ReturnType<typeof evidence>) => createChecker(key, async () => make(), () => NOW, new FlagStore(null));
   const review = await mk(() => evidence({ composition: fail() }))({ mint: MINT });
   assert.equal(review.verdict, 'REVIEW');
-  assert.match(review.notice!, /couldn’t confirm everything this trade needs.*not a warning about the token/);
+  assert.match(review.notice!, /can’t confirm this trade is safe to make automatically.*doesn’t mean the token has rugged/);
   const decline = await mk(noSell)({ mint: MINT });
   assert.match(decline.notice!, /advises against making this trade now/);
   const approve = await mk(() => evidence())({ mint: MINT });

@@ -8,7 +8,7 @@ import { canonical, signVerdict } from './sign.ts';
 import { FlagStore, shownChecks, type FlagEvent } from './flags.ts';
 import type { Check, SignedVerdict, Verdict } from './types.ts';
 
-export const REVIEW_NOTICE = 'Preveto couldn’t confirm everything this trade needs. This is not a warning about the token. Try again in a minute.';
+export const REVIEW_NOTICE = 'Preveto can’t confirm this trade is safe to make automatically. It doesn’t mean the token has rugged. Each reason says what is missing.';
 export const DECLINE_NOTICE = 'Preveto advises against making this trade now. It doesn’t mean the token has rugged.';
 export class BadRequest extends Error {}
 export interface CheckRequest { mint: string; amountUsd: number; quoteOutAmount?: string; fresh?: boolean; transaction?: string; owner?: string }
