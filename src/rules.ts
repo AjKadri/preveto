@@ -4,6 +4,7 @@ import { issuerNote } from './issuers.ts';
 import { STAKING_FALLBACK, type StakeControl } from './stakepool.ts';
 import { allPools, trustedPools } from './pools.ts';
 import { byRealDepth, netTrustedRemoved, pulledPct, trustedHeld } from './pull.ts';
+import { FEE_ALLOWANCE_LAMPORTS, SOURCE as SIM_SOURCE, type Simulation } from './simulate.ts';
 import type { Check, Evidence, Fetched, Status, Verdict } from './types.ts';
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -37,9 +38,10 @@ export function marketPrice(e: Evidence): { price: number; at: number; basis: st
 }
 
 /** Every check a full run makes, in order. A network answer lists those it did not run. */
+export const TX_CHECK_IDS = ['tx_simulation', 'tx_receives_token', 'tx_amount_vs_quote', 'tx_outflow'];
 export const CHECK_IDS = ['token_data', 'mint_authority', 'freeze_authority', 'depth_floor', 'trade_vs_depth', 'liquidity_pull', 'price_impact', 'market_price', 'quote_vs_market', 'market_quote', 'sell_route', 'honeypot', 'holder_concentration', 'anomalous_trades', 'token_age'];
 
-export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution' | 'source'> {
+export function evaluate(e: Evidence, now: number, sim?: Simulation): Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution' | 'source'> {
   const checks: Check[] = [];
   const add = (id: string, status: Status, message: string, value: Check['value'], threshold: Check['threshold'], f?: Fetched) =>
     checks.push({ id, status, message, value, threshold, source: f?.source ?? null, fetched_at: f?.fetched_at ?? null });
@@ -187,6 +189,29 @@ export function evaluate(e: Evidence, now: number): Omit<Verdict, 'id' | 'servic
   // and a small position that sells straight back say the liquidity is there, wherever CoinGecko puts it.
   if (checks.find(c => c.id === 'price_impact')?.status === 'pass' && checks.find(c => c.id === 'sell_route')?.status === 'pass') {
     for (const c of checks) if ((c.id === 'depth_floor' || c.id === 'trade_vs_depth') && c.status === 'decline') { c.status = 'review'; c.message = `CoinGecko pool data disagrees with live quotes (${c.message})`; }
+  }
+
+  // The transaction the agent is about to sign, simulated. Balance changes only.
+  if (sim) {
+    const f = { source: SIM_SOURCE, fetched_at: sim.fetched_at } as Fetched;
+    if (!sim.ok) add('tx_simulation', 'review', `the transaction could not be simulated: ${sim.error}`, null, null, f);
+    else {
+      add('tx_simulation', 'pass', 'the transaction simulates without error', true, null, f);
+      const got = BigInt(sim.tokens?.[e.mint] ?? '0');
+      if (got > 0n) add('tx_receives_token', 'pass', 'the wallet receives the token being checked', got.toString(), '>0', f);
+      else add('tx_receives_token', 'decline', 'the transaction does not deliver the token being checked to the wallet', got.toString(), '>0', f);
+      const expected = e.agentOutAmount !== undefined ? num(e.agentOutAmount) : e.quote.ok ? num(e.quote.data?.outAmount) : null;
+      if (got <= 0n) add('tx_amount_vs_quote', 'not_run', 'not run: no token is received', null, T.maxOverpayPct, f);
+      else if (!expected) add('tx_amount_vs_quote', 'review', 'no quote to compare the amount received with', null, T.maxOverpayPct, f);
+      else {
+        const worse = round((1 - Number(got) / expected) * 100, 2);
+        add('tx_amount_vs_quote', worse > T.maxOverpayPct ? 'decline' : 'pass', `the wallet receives ${Math.abs(worse)}% ${worse >= 0 ? 'less' : 'more'} than the ${e.agentOutAmount !== undefined ? 'quote you gave' : 'Jupiter quote'}`, worse, T.maxOverpayPct, f);
+      }
+      // A swap spends one asset. SOL beyond fees, rent and tips counts as an asset leaving.
+      const leaving = Object.entries(sim.tokens ?? {}).filter(([, v]) => BigInt(v) < 0n).map(([m]) => m);
+      if (BigInt(sim.lamports ?? '0') < -BigInt(FEE_ALLOWANCE_LAMPORTS)) leaving.push('SOL');
+      add('tx_outflow', leaving.length <= 1 ? 'pass' : 'decline', leaving.length <= 1 ? `${leaving.length ? 'one asset' : 'no asset'} leaves the wallet besides fees` : `${leaving.length} different assets leave the wallet (${leaving.map(m => m.length > 8 ? `${m.slice(0, 4)}…${m.slice(-4)}` : m).join(', ')}); a swap spends one`, leaving.length, 1, f);
+    }
   }
 
   const declined = checks.filter(c => c.status === 'decline'), review = checks.filter(c => c.status === 'review');

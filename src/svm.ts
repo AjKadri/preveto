@@ -83,3 +83,18 @@ export function readTransfer(base64: string) {
   for (let i = 0; i < ninstr; i++) { const program = keys[raw[o++]]; const na = cu(); const accounts = [...raw.subarray(o, o + na)].map(x => keys[x]); o += na; const nd = cu(); found.push({ program, accounts, data: raw.subarray(o, o + nd) }); o += nd; }
   return { requiredSignatures: need, feePayer: keys[0], instructions: found };
 }
+
+/** The account addresses written into a transaction (not those loaded from lookup tables). */
+export function staticKeys(base64: string): string[] {
+  const raw = Buffer.from(base64, 'base64');
+  let o = 0;
+  const cu = () => { let n = 0, s = 0; for (;;) { const b = raw[o++]; if (b === undefined) throw new Error('truncated'); n |= (b & 0x7f) << s; if (!(b & 0x80)) return n; s += 7; } };
+  const signatures = cu();
+  o += signatures * 64;
+  if (raw[o] & 0x80) o++;
+  o += 3;
+  const n = cu(), keys: string[] = [];
+  if (n < 1 || n > 256 || o + n * 32 > raw.length) throw new Error('not a transaction');
+  for (let i = 0; i < n; i++) { keys.push(base58(raw.subarray(o, o + 32))); o += 32; }
+  return keys;
+}
