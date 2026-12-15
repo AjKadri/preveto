@@ -15,7 +15,8 @@
   "name": "FRONTIER / Fatcoin",
   "mint": "58QyXQ1UDgHh64EiTsCeevVM9cLPqBDNf3qZE6EdfUhZ",
   "why": "mint authority active at scan",
-  "reason": "mint_authority"
+  "reason": "mint_authority",
+  "note": "Expected to MISS since 15 Dec 2026: FRONTIER now gives REVIEW, not DECLINE. Rule: an active mint authority on an established token is REVIEW (\"confirm who controls it\"). Data: CoinGecko pool FCiJLAZd… (Raydium CLMM, created 15 Oct 2026, 60 days old) holds $60-73k of SOL and stablecoins, over the $50,000 real-money floor, and the pool is older than 30 days. On 13 Dec its depth was under that floor, so it declined; the rule did not change, the data did."
  },
  {
   "name": "TOWN / SOL",

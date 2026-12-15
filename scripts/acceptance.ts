@@ -38,6 +38,7 @@ for (const c of [...cases, { name: 'USDC', mint: USDC, expect: ['APPROVE'], why:
   out.push({ ...c, verdict: v.verdict, ok: c.expect.includes(v.verdict) && (!(c as { reason?: string }).reason || v.reasons.includes((c as { reason?: string }).reason)), ms, signatureValid: valid, response: v });
   console.log(`${!c.expect.length ? 'INFO' : out.at(-1)!.ok ? 'OK  ' : 'MISS'} ${c.name.padEnd(20)} ${v.verdict.padEnd(7)} ${String(ms).padStart(5)}ms sig=${valid}`);
   for (const x of shown) console.log(`       ${x.status}: ${x.id}: ${x.message}`);
+  if (!out.at(-1)!.ok && (c as { note?: string }).note) console.log(`       note: ${(c as { note?: string }).note}`);
   await new Promise(r => setTimeout(r, 1500));
 }
 server.close();
