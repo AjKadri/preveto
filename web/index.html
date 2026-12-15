@@ -53,6 +53,30 @@
   <div class="stat"><b id="s-checks">{{s_checks}}</b><span>checks run, our demo agent’s included</span><small id="s-checks-w">{{s_checks_w}}</small></div>
 </div></div>
 
+<section id="problem"><div class="wrap problem reveal">
+  <div>
+    <p class="eyebrow">The problem</p>
+    <h2>An agent can’t tell a pool that is about to be emptied.</h2>
+    <p class="lead">Agents buy at machine speed, with a person’s money, and nobody is watching each trade. When a new token’s pool is emptied, the buyer holds something nobody will buy back. The whole position is lost, and the next agent walks into the same pool.</p>
+    <p class="lead">In our demo agent’s hour of paper trading, 84 of the 146 tokens Preveto declined could not be sold back at all (measured 15 December 2026, 08:33 UTC).</p>
+  </div>
+  <figure class="case">
+    <figcaption class="eyebrow">A real case · 14 December 2026</figcaption>
+    <svg viewBox="0 0 520 250" role="img" aria-label="Timeline: pool created 12:28, SOL removed 12:36, warning issued 12:39. SOL in the pool fell from about $15,168 to nothing.">
+      <line class="axis" x1="40" y1="190" x2="480" y2="190"/>
+      <rect class="bar full" x="60" y="40" width="130" height="150"/>
+      <rect class="bar gone" x="330" y="187" width="130" height="3"/>
+      <text class="val" x="125" y="30" text-anchor="middle">$15,168</text>
+      <text class="val" x="395" y="177" text-anchor="middle">≈ $0</text>
+      <text class="lab" x="125" y="212" text-anchor="middle">12:28 pool created</text>
+      <text class="lab" x="395" y="212" text-anchor="middle">12:36 SOL removed</text>
+      <path class="arrow" d="M205 115 H315 M305 107 l10 8 l-10 8"/>
+      <text class="lab warn" x="260" y="240" text-anchor="middle">12:39 Preveto warns every agent</text>
+    </svg>
+    <p class="mono muted">SOL in the Inscribe / SOL pool, eight minutes after it opened. Token <a href="https://solscan.io/token/Fhnty1BJP2FKskGsBq1fEWKenrfuhZpM7iwu94TUdBs5" rel="noopener">Fhnty1…dBs5</a>, in the <a href="/app/feed">network feed</a>.</p>
+  </figure>
+</div></section>
+
 <div class="band">
 <section id="how"><div class="wrap reveal">
   <div class="head"><p class="eyebrow">How it works</p><h2>Ask before you sign.</h2></div>
@@ -76,7 +100,7 @@
 <section id="checks"><div class="wrap reveal">
   <div class="head"><p class="eyebrow">What we check</p><h2>Rules, not guesses.</h2></div>
   <div class="grid">
-    <div class="card"><i class="icon i-sell"></i><h3>Can you sell it back?</h3><p>A small position is quoted straight back. No route out means no buy.</p><span class="source">Jupiter quote</span></div>
+    <div class="card"><i class="icon i-sell"></i><h3>Can you sell it back?</h3><p>A small position is quoted straight back. No route out means DECLINE.</p><span class="source">Jupiter quote</span></div>
     <div class="card"><i class="icon i-pull"></i><h3>Liquidity pulled</h3><p>Large removals in the last hour, on the exchanges that publish them.</p><span class="source">CoinGecko liquidity events</span></div>
     <div class="card"><i class="icon i-price"></i><h3>Quote vs market price</h3><p>Paying well above a fresh market price is declined. A stale price means review.</p><span class="source">CoinGecko price · Jupiter</span></div>
     <div class="card"><i class="icon i-size"></i><h3>Trade size vs pool depth</h3><p>A trade too big for the pool, or one that moves its price, is flagged.</p><span class="source">CoinGecko pools</span></div>
@@ -133,9 +157,24 @@
   <p class="actions"><a class="btn" href="/app/feed">See all</a></p>
 </div></section>
 
+<section id="faq"><div class="wrap reveal">
+  <div class="head"><p class="eyebrow">FAQ and limits</p><h2>What it does, and what it doesn’t.</h2></div>
+  <div class="faq">
+    <details open><summary>Does Preveto hold funds or trade?</summary><p>No. It never touches a wallet or signs anything. It answers a question with a signed verdict, and your agent decides what to do with it.</p></details>
+    <details open><summary>What is a liquidity pull?</summary><p>A large removal of SOL or stablecoins from a pool within an hour. It is a warning sign, not proof of a rug: a pool owner can withdraw for ordinary reasons. The check reports the amount removed and what the token’s pools still hold.</p></details>
+    <details open><summary>Which exchanges does pull detection cover?</summary><p>CoinGecko publishes liquidity events for PumpSwap, Meteora DAMM v2 and Meteora DLMM. A check reads them for the token’s deepest pool, and the background scanner currently watches PumpSwap and Meteora DAMM v2. A pull on any other exchange is not detected; every other check still runs.</p></details>
+    <details open><summary>What happens when data is missing?</summary><p>The answer is REVIEW, naming what is missing. Missing, stale or failed data never turns into an APPROVE.</p></details>
+    <details open><summary>How do warnings expire or clear?</summary><p>A warning is shared the moment it is raised and expires on a timer that depends on its type, from 10 minutes to 7 days. It is re-checked in the background, and clears early only when fresh data shows the problem is gone. Its raised, last re-checked and expiry times are shown with it.</p></details>
+    <details open><summary>Is this financial advice?</summary><p>No. Preveto checks facts about a token and a quote. It does not recommend buying or selling anything.</p></details>
+  </div>
+</div></section>
+
 <footer><div class="wrap">
-  <a class="attr" href="https://www.coingecko.com/en/api" rel="noopener">Powered by CoinGecko API</a>
-  <span><a href="https://github.com/AjKadri/preveto" rel="noopener">GitHub</a></span>
+  <div class="foot">
+    <div class="foot-links"><a href="/app">App</a><a href="/docs">Docs</a><a href="https://github.com/AjKadri/preveto" rel="noopener">GitHub</a><a href="#video" id="video">Video (coming soon)</a></div>
+    <p>Built for Long Tail, the CoinGecko API hackathon on Solana.</p>
+    <a class="attr" href="https://www.coingecko.com/en/api" rel="noopener">Powered by CoinGecko API</a>
+  </div>
   <span>Preveto gives checks, not financial advice. It never holds funds or trades for you.</span>
 </div></footer>
 </body>

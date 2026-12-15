@@ -58,7 +58,18 @@ First snapshot, 14 December 2026 22:04 UTC, 1.7 to 2.7 hours after the decisions
 | Price down more than half | 0 of 8 | 9 of 144 | 4 of 22 |
 | Price up more than half | 0 of 8 | 5 of 144 | 5 of 22 |
 
-How to read it: most declined tokens were thin from the start, so a low return often reflects the pool at the time of the decision, not a later collapse. The short window proves nothing about the approved tokens. Snapshots at about 12 and 24 hours follow. Reproduce with `scripts/outcomes.ts` and [the agent's log](docs/agent-run-2026-12-14.jsonl).
+Second snapshot, 15 December 2026 08:33 UTC, 12.4 to 13.1 hours after the decisions:
+
+| | Paper bought (8) | Declined (146) | Review (26) |
+|---|---|---|---|
+| Cannot be sold back | 0 of 8 | 84 of 146 | 4 of 26 |
+| Under $1,000 of SOL and stablecoins left | 0 of 8 | 144 of 146 | 20 of 26 |
+| $100 position now returns under $50 | 0 of 8 | 105 of 144 | 12 of 25 |
+| $100 position now returns $90 or more | 4 of 8 | 5 of 144 | 6 of 25 |
+| Price down more than half | 0 of 8 | 9 of 144 | 4 of 22 |
+| Price up more than half | 0 of 8 | 5 of 144 | 6 of 22 |
+
+How to read it: most declined tokens were thin from the start, so a low return often reflects the pool at the time of the decision, not a later collapse. The short windows prove nothing about the approved tokens: all 8 can still be sold back and none lost its liquidity, but the $100 return fell below $90 for four of them (between $68 and $86; prices down 14% to 31%), which is ordinary price movement, not a pulled pool. A snapshot at about 24 hours follows. Reproduce with `scripts/outcomes.ts` and [the agent's log](docs/agent-run-2026-12-14.jsonl).
 
 ## How Coingecko API is used
 Token authorities, pool depth, trades, liquidity events and top holders come from the on-chain endpoints; pool depth and liquidity pulls are judged only on the money side of each pool (SOL, stablecoins or JitoSOL, from pool composition), never on the pool's own price for its token; a liquidity pull is judged only on the SOL and stablecoins that left, against the SOL and stablecoins the token's pools still hold (pool composition); reference prices from the coin price endpoint; known issuers from the RWA endpoints.
