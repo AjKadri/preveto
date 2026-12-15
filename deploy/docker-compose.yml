@@ -10,6 +10,7 @@ services:
       HOST: 0.0.0.0
       SCANNER: "1"
       TRUST_PROXY: "1"
+      X402: "1" # paid lane, needs SOLANA_KEYPAIR_PATH: USDC goes to that wallet
     ports:
       - "127.0.0.1:${HOST_PORT:-8787}:8787" # reachable only through Caddy on the host
     volumes:

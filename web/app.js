@@ -54,7 +54,8 @@ async function stored(id) {
   const banner = h('div', { class: 'panel' },
     h('div', { class: 'row' }, h('span', { class: `chip big ${r.signatureValid ? 'APPROVE' : 'DECLINE'}` }, r.signatureValid ? 'Signature valid' : 'Invalid'),
       h('p', {}, r.signatureValid ? 'Unchanged since Preveto signed it.' : 'This verdict does not match its signature.')),
-    h('div', {}, anchorLines(r.records)));
+    h('div', {}, anchorLines(r.records)),
+    r.verdict.payment && h('p', { class: 'mono wrapany' }, `Paid with x402: ${r.verdict.payment.amountUsdc} USDC from ${short(r.verdict.payment.payer)} on Solana, `, ext(`https://solscan.io/tx/${r.verdict.payment.signature}`, 'view payment transaction')));
   return [banner, ...(r.signatureValid ? fullVerdict(r.verdict) : [])];
 }
 

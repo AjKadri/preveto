@@ -44,6 +44,8 @@ export interface Verdict {
   checks: Check[];
   network?: { flags: { id: string; type: string; detectedBy: string; flaggedAt: string; expiresAt: string; recordHash: string; lastCheckedAt?: string }[] };
   attribution: { text: string; url: string };
+  /** Only on checks paid through x402: what was paid, by whom, and the Solana transaction. */
+  payment?: { signature: string; amountUsdc: string; payer: string; network: string; asset: string; payTo: string; facilitator: string; settledAt: string };
 }
 
 export interface SignedVerdict extends Verdict { signature: { alg: 'ed25519'; publicKey: string; value: string } }

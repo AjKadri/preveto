@@ -82,6 +82,19 @@
 }</pre>
   <p>Send <code>mint</code> and, if you like, <code>amountUsd</code>, <code>quoteOutAmount</code> and <code>fresh</code> (true skips the shared answer and runs a full check). <code>network</code> appears only when the answer came from a shared flag. The signature covers every field except itself. Each verdict has a page at <code>{{PUBLIC_URL}}/app/v/&lt;id&gt;</code>; anyone with the link can read it.</p>
 
+  <h2 id="x402">x402 (paid, no key)</h2>
+  <p>Besides the free check, <code>POST /x402/check</code> takes the same body and returns the same verdict, for <b>0.005 USDC per check on Solana mainnet</b>, paid with the <a href="https://solana.com/docs/payments/agentic-payments/x402" rel="noopener">x402</a> protocol. No account and no key: the agent pays per call. Paid checks do not use the shared free daily allowance and have a higher per-payer limit.</p>
+  <ol>
+    <li>Call without a payment. The answer is <code>402</code>, with the price and where to pay in the <code>PAYMENT-REQUIRED</code> header (base64 JSON: network <code>solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp</code>, asset USDC, amount <code>5000</code>, <code>payTo</code>, and the facilitator’s fee payer).</li>
+    <li>Sign a USDC transfer for that amount. Use a version 0 transaction, and sign and send within about a minute, because the blockhash expires.</li>
+    <li>Call again with the signed payment, base64 JSON, in the <code>PAYMENT-SIGNATURE</code> header. A facilitator checks and submits it and pays the network fee.</li>
+  </ol>
+  <pre>curl -i -X POST {{PUBLIC_URL}}/x402/check \
+  -d '{"mint":"JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN","amountUsd":100}'
+# 402 + PAYMENT-REQUIRED  →  sign, then repeat with -H "PAYMENT-SIGNATURE: &lt;base64&gt;"</pre>
+  <p>The verdict comes back with a <code>payment</code> field (Solana transaction signature, amount, payer), inside the signed body, and it is shown on the verdict’s permalink page. A payment that fails returns <code>402</code> with the reason, and nothing is charged. Each payment works once: sending it again is rejected. A payment is settled only after the request itself has been checked, so a malformed request is refused with <code>400</code> and costs nothing.</p>
+  <p>Any x402 v2 client for Solana works. <a href="https://github.com/AjKadri/preveto/blob/main/scripts/x402-pay.ts" rel="noopener">scripts/x402-pay.ts</a> is a small buyer with no dependencies.</p>
+
   <h2>Other calls</h2>
   <div class="scroll"><table>
     <tr><th>Call</th><th>Does</th></tr>
