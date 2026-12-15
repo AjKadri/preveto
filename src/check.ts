@@ -2,25 +2,29 @@ import { createHash, randomBytes, type KeyObject } from 'node:crypto';
 import { createVerdictStore } from './verdicts.ts';
 import { ATTRIBUTION, DEFAULT_AMOUNT_USD, FRESHNESS_MS, SERVICE_NAME } from './config.ts';
 import { collect } from './collect.ts';
-import { CHECK_IDS, evaluate } from './rules.ts';
+import { CHECK_IDS, TX_CHECK_IDS, evaluate } from './rules.ts';
+import { simulate } from './simulate.ts';
 import { canonical, signVerdict } from './sign.ts';
 import { FlagStore, shownChecks, type FlagEvent } from './flags.ts';
 import type { Check, SignedVerdict, Verdict } from './types.ts';
 
 export const DECLINE_NOTICE = 'Preveto advises against making this trade now. It doesn’t mean the token has rugged.';
 export class BadRequest extends Error {}
-export interface CheckRequest { mint: string; amountUsd: number; quoteOutAmount?: string; fresh?: boolean }
+export interface CheckRequest { mint: string; amountUsd: number; quoteOutAmount?: string; fresh?: boolean; transaction?: string; owner?: string }
 
 export function parseRequest(body: any): CheckRequest {
-  const { mint, amountUsd = DEFAULT_AMOUNT_USD, quoteOutAmount, fresh } = body ?? {};
+  const { mint, amountUsd = DEFAULT_AMOUNT_USD, quoteOutAmount, fresh, transaction, owner } = body ?? {};
   if (typeof mint !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) throw new BadRequest('mint must be a Solana token address');
   if (typeof amountUsd !== 'number' || !(amountUsd >= 1 && amountUsd <= 10_000_000)) throw new BadRequest('amountUsd must be a number from 1 to 10000000');
   if (quoteOutAmount !== undefined && !(typeof quoteOutAmount === 'string' && /^[1-9]\d{0,29}$/.test(quoteOutAmount))) throw new BadRequest('quoteOutAmount must be a positive integer string in token base units');
   if (fresh !== undefined && typeof fresh !== 'boolean') throw new BadRequest('fresh must be true or false');
-  return { mint, amountUsd, quoteOutAmount, ...(fresh ? { fresh: true } : {}) };
+  if (transaction !== undefined && !(typeof transaction === 'string' && transaction.length <= 2_200 && /^[A-Za-z0-9+/]+={0,2}$/.test(transaction))) throw new BadRequest('transaction must be a base64 Solana transaction (up to 1,232 bytes)');
+  if (owner !== undefined && !(typeof owner === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(owner))) throw new BadRequest('owner must be a Solana wallet address');
+  if ((transaction === undefined) !== (owner === undefined)) throw new BadRequest('send transaction and owner together');
+  return { mint, amountUsd, quoteOutAmount, ...(fresh ? { fresh: true } : {}), ...(transaction ? { transaction, owner } : {}) };
 }
 
-export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null), onServed: (fromNetwork: boolean, ms: number) => void = () => {}, verdicts = createVerdictStore(), onFlagsServed: (flags: FlagEvent[]) => void = () => {}) {
+export function createChecker(key: KeyObject, gather = collect, clock = Date.now, store = new FlagStore(null), onServed: (fromNetwork: boolean, ms: number) => void = () => {}, verdicts = createVerdictStore(), onFlagsServed: (flags: FlagEvent[]) => void = () => {}, simulator: typeof simulate = simulate) {
   const issue = (body: Omit<Verdict, 'id'>): SignedVerdict => {
     const signed = signVerdict({ ...body, ...(body.verdict === 'DECLINE' ? { notice: DECLINE_NOTICE } : {}), id: randomBytes(9).toString('base64url') }, key);
     verdicts.save(signed);
@@ -33,7 +37,7 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
     const shown = flags.flatMap(shownChecks);
     // The answer stops at the declined checks; the rest are listed, so nothing looks skipped by accident.
     const ran = new Set(shown.map(c => c.id));
-    const skipped: Check[] = CHECK_IDS.filter(id => !ran.has(id)).map(id => ({ id, status: 'not_run', message: 'not run: already declined', value: null, threshold: null, source: null, fetched_at: null }));
+    const skipped: Check[] = [...CHECK_IDS, ...(req.transaction ? TX_CHECK_IDS : [])].filter(id => !ran.has(id)).map(id => ({ id, status: 'not_run', message: 'not run: already declined', value: null, threshold: null, source: null, fetched_at: null }));
     const checks = [...shown, ...skipped];
     return issue({
       service: SERVICE_NAME, version: 1, source: 'network', requestHash, attribution: ATTRIBUTION,
@@ -47,7 +51,8 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
     let body: Omit<Verdict, 'id' | 'service' | 'version' | 'requestHash' | 'attribution' | 'source'>;
     try {
       const before = req.fresh ? store.active(clock(), req.mint) : [];
-      body = evaluate(await gather(req.mint, req.amountUsd, req.quoteOutAmount), clock());
+      const evidence = await gather(req.mint, req.amountUsd, req.quoteOutAmount);
+      body = evaluate(evidence, clock(), req.transaction ? await simulator(req.transaction, req.owner!) : undefined);
       if (record) {
         // A warning of this type that had expired, raised again by this check, is said to be re-raised.
         const everFlagged = new Set(store.events.filter(e => e.kind === 'flag' && e.mint === req.mint).map(e => e.type));

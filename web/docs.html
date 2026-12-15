@@ -86,6 +86,21 @@
   <p><code>source</code> says where the answer came from: <code>fresh</code> is a full check made now, <code>network</code> is a warning already shared. A network answer stops at the declined checks and lists every other check as <code>not_run</code> with the message “not run: already declined”. If a fresh check finds a problem whose warning had expired, <code>reraised</code> names it.</p>
   <p>Send <code>mint</code> and, if you like, <code>amountUsd</code>, <code>quoteOutAmount</code> and <code>fresh</code> (true skips the shared answer and runs a full check). <code>network</code> appears only when the answer came from a shared flag. The signature covers every field except itself. Each verdict has a page at <code>{{PUBLIC_URL}}/app/v/&lt;id&gt;</code>; anyone with the link can read it.</p>
 
+  <h2 id="simulate">Check the transaction (optional)</h2>
+  <p>Send the unsigned transaction your agent is about to sign, and the wallet that will sign it, with the same call: <code>transaction</code> (base64) and <code>owner</code> (wallet address), on <code>/check</code>, <code>/x402/check</code> and the MCP tool. Preveto simulates it on Solana and adds four checks.</p>
+  <div class="scroll"><table>
+    <tr><th>Check</th><th>Result</th></tr>
+    <tr><td><code>tx_simulation</code></td><td>The simulation fails or cannot run: REVIEW. It never passes by default.</td></tr>
+    <tr><td><code>tx_receives_token</code></td><td>The wallet must end up with more of the token being checked. If not: DECLINE.</td></tr>
+    <tr><td><code>tx_amount_vs_quote</code></td><td>The amount received against the Jupiter quote for <code>amountUsd</code>, or against your <code>quoteOutAmount</code>. More than 10% worse: DECLINE.</td></tr>
+    <tr><td><code>tx_outflow</code></td><td>A swap spends one asset. If two or more different assets leave the wallet, DECLINE. SOL beyond 0.01 counts as an asset; less is treated as fees and rent.</td></tr>
+  </table></div>
+  <p><b>What this covers:</b> the change to the owner’s balances if the transaction ran now, as Solana’s simulator reports it. <b>What it does not cover:</b> what the programs it calls do beyond balances (approvals, delegations and authority changes are not balance changes); balance changes in token accounts held only in address lookup tables; the slippage setting inside the transaction, since only the simulated outcome is read; the price moving between the check and the transaction landing; sandwiching; and where funds go beyond leaving the owner’s wallet. A simulation is a snapshot, not a guarantee. These declines are about the transaction and are never shared as network warnings. If the token already has a network warning, the answer comes from the network and the transaction is not simulated.</p>
+  <pre>curl -s {{PUBLIC_URL}}/check -d '{
+  "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "amountUsd": 100,
+  "owner": "&lt;wallet address&gt;", "transaction": "&lt;base64 unsigned transaction&gt;"
+}'</pre>
+
   <h2 id="x402">x402 (paid, no key)</h2>
   <p>Besides the free check, <code>POST /x402/check</code> takes the same body and returns the same verdict, for <b>0.005 USDC per check on Solana mainnet</b>, paid with the <a href="https://solana.com/docs/payments/agentic-payments/x402" rel="noopener">x402</a> protocol. No account and no key: the agent pays per call. Paid checks do not use the shared free daily allowance and have a higher per-payer limit.</p>
   <ol>

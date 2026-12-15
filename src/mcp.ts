@@ -12,6 +12,8 @@ const TOOL = {
       mint: { type: 'string', description: 'Token mint address you are about to buy' },
       amountUsd: { type: 'number', description: 'Trade size in USD (default 100)' },
       quoteOutAmount: { type: 'string', description: 'Optional: output amount of your own quote, in token base units' },
+      transaction: { type: 'string', description: 'Optional: the unsigned transaction you are about to sign, base64. Simulated to confirm it delivers this token. Send with owner' },
+      owner: { type: 'string', description: 'Optional: the wallet that will sign the transaction. Required with transaction' },
       fresh: { type: 'boolean', description: 'Optional: skip the shared network answer and run a full check now' },
     },
     required: ['mint'],

@@ -30,7 +30,7 @@ export const CHECK_NAMES = {
   token_data: 'Token data', mint_authority: 'Mint authority', freeze_authority: 'Freeze authority', depth_floor: 'Pool depth',
   trade_vs_depth: 'Trade vs depth', liquidity_pull: 'Liquidity pulled', price_impact: 'Price impact', market_price: 'Market price',
   quote_vs_market: 'Quote vs market', market_quote: 'Small quote vs market', sell_route: 'Sell back', honeypot: 'Honeypot flag',
-  holder_concentration: 'Holder concentration', anomalous_trades: 'Unusual trades', token_age: 'Token age', internal_error: 'Check failed', flag_reraised: 'Warning re-raised', network_flags: 'Network warnings',
+  holder_concentration: 'Holder concentration', anomalous_trades: 'Unusual trades', token_age: 'Token age', internal_error: 'Check failed', tx_simulation: 'Transaction simulation', tx_receives_token: 'Token received', tx_amount_vs_quote: 'Amount vs quote', tx_outflow: 'Assets leaving wallet', flag_reraised: 'Warning re-raised', network_flags: 'Network warnings',
 };
 export const TYPE_NAMES = { liquidity_pulled: 'Liquidity pulled', drained_pool: 'Drained pool', cannot_sell: 'Cannot sell back', active_authority: 'Active authority', quote_above_market: 'Quote above market' };
 
