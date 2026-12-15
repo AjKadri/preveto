@@ -100,5 +100,11 @@ export function createChecker(key: KeyObject, gather = collect, clock = Date.now
     return result;
   };
 
-  return Object.assign(check, { recheck, store, verdicts });
+  /** A paid check's verdict: the answer for this request, signed again with the payment inside it. */
+  const paid = async (input: unknown, payment: NonNullable<Verdict['payment']>): Promise<SignedVerdict> => {
+    const { signature: _s, id: _i, ...body } = await check(input);
+    return issue({ ...body, payment });
+  };
+
+  return Object.assign(check, { recheck, paid, store, verdicts });
 }

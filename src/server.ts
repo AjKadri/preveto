@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { ATTRIBUTION, SERVICE_NAME } from './config.ts';
-import { BadRequest, createChecker } from './check.ts';
+import { BadRequest, createChecker, parseRequest } from './check.ts';
 import { handleRpc } from './mcp.ts';
 import { collect } from './collect.ts';
 import { FlagStore, shownChecks } from './flags.ts';
@@ -15,8 +15,9 @@ import { serveStatic } from './static.ts';
 import { createRenderer } from './render.ts';
 import { networkStats } from './feed.ts';
 import { loadKey, publicKeyOf, verifyVerdict } from './sign.ts';
+import { PaymentFailed, receiptHeader, type X402 } from './x402.ts';
 
-export function createApp(key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore()), limit = createLimiter({ perMinute: Number(process.env.RATE_PER_MINUTE || 30), perDay: Number(process.env.CHECKS_PER_DAY || 5_000) }), stats = createStats(null)) {
+export function createApp(key = loadKey(), check = createChecker(key, collect, Date.now, new FlagStore()), limit = createLimiter({ perMinute: Number(process.env.RATE_PER_MINUTE || 30), perDay: Number(process.env.CHECKS_PER_DAY || 5_000) }), stats = createStats(null), x402: X402 | null = null, paidLimit = createLimiter({ perMinute: Number(process.env.X402_PER_MINUTE || 300), perDay: Infinity }), challengeLimit = createLimiter({ perMinute: 60, perDay: Infinity })) {
   const send = (res: ServerResponse, status: number, body?: unknown) => {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(body === undefined ? undefined : JSON.stringify(body));
@@ -36,6 +37,26 @@ export function createApp(key = loadKey(), check = createChecker(key, collect, D
       if (['POST /check', 'POST /recheck', 'POST /mcp'].includes(route)) {
         const allowed = limit(who);
         if (allowed !== 'ok') return send(res, 429, { error: allowed === 'too_fast' ? 'too many requests, try again in a minute' : 'daily check limit reached', verdict: 'REVIEW' });
+      }
+      if (route === 'POST /x402/check') {
+        if (!x402) return send(res, 404, { error: 'paid checks are not enabled on this server' });
+        const reply = (status: number, headers: Record<string, string>, body: unknown) => { res.writeHead(status, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(body)); };
+        const body = await readJson(req);
+        parseRequest(body); // a malformed request is refused before anything is paid
+        const signed = String(req.headers['payment-signature'] ?? '');
+        try {
+          if (challengeLimit(who) !== 'ok') return send(res, 429, { error: 'too many requests, try again in a minute' });
+          if (!signed) { const c = await x402.challenge('payment required: 0.005 USDC on Solana mainnet'); return reply(c.status, c.headers, c.body); }
+          const payment = await x402.redeem(signed);
+          // Paid callers are limited per payer, apart from the shared free allowance.
+          if (paidLimit(payment.payer) !== 'ok') return send(res, 429, { error: 'too many paid checks from this payer, try again in a minute', payment });
+          const verdict = await check.paid(body, payment);
+          return reply(200, { 'PAYMENT-RESPONSE': receiptHeader(payment) }, verdict);
+        } catch (err) {
+          if (!(err instanceof PaymentFailed)) throw err;
+          const c = await x402.challenge(err.message).catch(() => null);
+          return c ? reply(c.status, c.headers, { ...c.body, error: 'payment_failed' }) : send(res, 402, { error: 'payment_failed', message: err.message });
+        }
       }
       if (route === 'GET /api/feed') {
         const q = url.searchParams;
@@ -97,7 +118,13 @@ if (import.meta.main) {
   const store = new FlagStore(), refresher = createRefresher(store);
   const key = loadKey(), check = createChecker(key, collect, Date.now, store, stats.record, createVerdictStore('data/verdicts'), flags => void refresher.served(flags));
   const host = process.env.HOST || '127.0.0.1';
-  createApp(key, check, undefined, stats).listen(port, host, () => console.log(`${SERVICE_NAME} on http://${host}:${port}`));
+  let x402: X402 | null = null;
+  if (process.env.X402 === '1' && process.env.SOLANA_KEYPAIR_PATH) {
+    const { base58 } = await import('./solana.ts'), { loadKeypair } = await import('./solana.ts'), { createX402, createUsedStore } = await import('./x402.ts');
+    x402 = createX402({ payTo: base58(loadKeypair(process.env.SOLANA_KEYPAIR_PATH).publicKey), used: createUsedStore('data/x402-used.txt') });
+    console.log(`paid checks on: $0.005 USDC to ${x402.destination.slice(0, 6)}… (token account)`);
+  }
+  createApp(key, check, undefined, stats, x402).listen(port, host, () => console.log(`${SERVICE_NAME} on http://${host}:${port}`));
   if (process.env.SCANNER === '1') {
     startScanner(check.store, { callsPerMin: Number(process.env.SCAN_CALLS_PER_MIN || 15) });
     let sweeping = false;

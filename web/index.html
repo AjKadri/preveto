@@ -134,7 +134,7 @@
   <div class="stack">
     <div class="code lead-code"><pre id="lead">claude mcp add --transport http preveto {{PUBLIC_URL}}/mcp</pre><button class="btn small ghost" type="button" id="copy">Copy</button></div>
     <div class="code">
-      <div class="tabs" role="tablist"><button role="tab" data-tab="json" aria-selected="true">JSON CONFIG</button><button role="tab" data-tab="curl" aria-selected="false">CURL</button></div>
+      <div class="tabs" role="tablist"><button role="tab" data-tab="json" aria-selected="true">JSON CONFIG</button><button role="tab" data-tab="curl" aria-selected="false">CURL</button><button role="tab" data-tab="x402" aria-selected="false">X402 · PAID, NO KEY</button></div>
       <pre id="tab-json">{
   "mcpServers": {
     "preveto": {
@@ -145,6 +145,11 @@
 }</pre>
       <pre id="tab-curl" hidden>curl -s {{PUBLIC_URL}}/check \
   -d '{"mint":"JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN","amountUsd":100}'</pre>
+      <pre id="tab-x402" hidden># 0.005 USDC per check on Solana mainnet, no key, no account
+curl -i -X POST {{PUBLIC_URL}}/x402/check \
+  -d '{"mint":"JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN","amountUsd":100}'
+# 402 + PAYMENT-REQUIRED: sign the USDC transfer, then repeat with
+#   -H "PAYMENT-SIGNATURE: &lt;base64&gt;"  →  verdict + payment receipt</pre>
     </div>
   </div>
 </div></section>
