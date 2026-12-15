@@ -1,5 +1,5 @@
 import { liveFeed } from '/live.js';
-import { $, h, api, fill, chip, ext, attribution, checkForm, samples, say, day, SOURCE_NAMES, CHECK_NAMES, TYPE_NAMES } from '/ui.js';
+import { $, h, api, fill, chip, ext, short, attribution, checkForm, samples, say, day, SOURCE_NAMES, CHECK_NAMES, TYPE_NAMES } from '/ui.js';
 
 const linked = location.pathname.match(/^\/app\/v\/([A-Za-z0-9_-]{8,32})$/)?.[1];
 const view = linked ? 'one' : location.pathname === '/app/feed' ? 'feed' : location.pathname === '/app/verify' ? 'verify' : 'check';
